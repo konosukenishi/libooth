@@ -1,0 +1,15 @@
+# IDE
+.idea/
+.vscode/
+*.csproj
+*.sln
+*.slnx
+*.user
+*.suo
+
+# Environment
+.env
+.env.*
+
+# OS
+.DS_Store

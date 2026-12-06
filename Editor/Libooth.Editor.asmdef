@@ -1,0 +1,7 @@
+{
+  "name": "Libooth.Editor",
+  "rootNamespace": "Libooth.Editor",
+  "includePlatforms": [
+    "Editor"
+  ]
+}

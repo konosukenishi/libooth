@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 
 namespace Libooth.Editor.UI
 {
-    public class MainWindow : EditorWindow
+    public sealed class MainWindow : EditorWindow
     {
         [SerializeField] private VisualTreeAsset? uxml;
 

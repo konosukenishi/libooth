@@ -1,0 +1,6 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="MainWindow.uss" />
+    <ui:VisualElement class="container">
+        <ui:Label text="shhh... let's not leak our hard work"/>
+    </ui:VisualElement>
+</ui:UXML>

@@ -1,3 +1,10 @@
+# Unity
+/Test~/Library/
+/Test~/Temp/
+/Test~/Obj/
+/Test~/Logs/
+/Test~/UserSettings/
+
 # IDE
 .idea/
 .vscode/

@@ -8,5 +8,9 @@
     "name": "Konosuke Nishi",
     "email": "me@konosuke.dev",
     "url": "https://konosuke.dev"
+  },
+  "dependencies": {
+    "org.nuget.htmlagilitypack": "1.13.1",
+    "org.nuget.system.text.json": "11.0.0"
   }
 }

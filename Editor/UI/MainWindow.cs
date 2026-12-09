@@ -24,10 +24,10 @@ namespace Libooth.Editor.UI
 
         private Item? _selectedItem;
 
-
         private ListView _list = null!;
         private ToolbarSearchField _search = null!;
         private VisualElement _content = null!;
+        private VisualElement _glow = null!;
         private VisualElement _header = null!;
         private RemoteImage _cover = null!;
         private Label _title = null!;
@@ -35,6 +35,8 @@ namespace Libooth.Editor.UI
         private ToolbarToggle _downloadablesTab = null!;
         private ToolbarToggle _descriptionTab = null!;
         private ScrollView _body = null!;
+
+        private Texture2D? _glowTexture;
 
         private CancellationTokenSource? _tokenSource;
 
@@ -60,6 +62,7 @@ namespace Libooth.Editor.UI
             _list = rootVisualElement.Q<ListView>("items");
             _search = rootVisualElement.Q<ToolbarSearchField>("search");
             _content = rootVisualElement.Q<VisualElement>("content");
+            _glow = rootVisualElement.Q<VisualElement>("glow");
             _header = rootVisualElement.Q<VisualElement>("header");
             _cover = rootVisualElement.Q<RemoteImage>("cover");
             _title = rootVisualElement.Q<Label>("title");
@@ -107,6 +110,8 @@ namespace Libooth.Editor.UI
             _list.selectionChanged += selection =>
                 SelectItem(selection.OfType<Item>().FirstOrDefault());
 
+            _cover.ImageChanged += UpdateGlow;
+
             _search.RegisterValueChangedCallback(_ => UpdateList());
             _downloadablesTab.RegisterValueChangedCallback(_ => SelectTab(ContentTab.Downloadables));
             _descriptionTab.RegisterValueChangedCallback(_ => SelectTab(ContentTab.Description));
@@ -121,9 +126,9 @@ namespace Libooth.Editor.UI
             {
                 throw new InvalidOperationException("The window UI has not been initialized.");
             }
-            
+
             _tokenSource?.Cancel();
-            
+
             using var loading = new CancellationTokenSource();
             _tokenSource = loading;
 
@@ -165,7 +170,7 @@ namespace Libooth.Editor.UI
                 cancellationToken.ThrowIfCancellationRequested();
 
                 var result = await source(page, cancellationToken);
-                
+
                 cancellationToken.ThrowIfCancellationRequested();
 
                 var items = _items
@@ -197,7 +202,7 @@ namespace Libooth.Editor.UI
                             variations);
                     })
                     .ToArray();
-                
+
                 _items.Clear();
                 _items.AddRange(items);
                 UpdateList();
@@ -242,12 +247,12 @@ namespace Libooth.Editor.UI
         {
             var selectedItemId = (_list.selectedItem as Item)?.Id;
             var searchQuery = _search.value.Trim();
-            
+
             _list.SetSelectionWithoutNotify(Array.Empty<int>());
             _filteredItems.Clear();
             _filteredItems.AddRange(_items.Where(item =>
                 item.Name.IndexOf(searchQuery, StringComparison.OrdinalIgnoreCase) >= 0));
-            
+
             _list.Rebuild();
 
             var index = _filteredItems.FindIndex(item => item.Id == selectedItemId);
@@ -337,9 +342,165 @@ namespace Libooth.Editor.UI
             }
         }
 
+        private void UpdateGlow(Texture2D? source)
+        {
+            _glow.style.backgroundImage = StyleKeyword.None;
+
+            if (_glowTexture != null)
+            {
+                DestroyImmediate(_glowTexture);
+                _glowTexture = null;
+            }
+
+            if (source == null)
+            {
+                return;
+            }
+
+            _glowTexture = CreateGlow(source);
+            _glow.style.backgroundImage = new StyleBackground(_glowTexture);
+        }
+
         private void OnDisable()
         {
             _tokenSource?.Cancel();
+        }
+
+        private static Color ExtractAccentColor(Color32[] pixels)
+        {
+            var counts = new int[512];
+            var sums = new Vector3[512];
+
+            foreach (var pixel in pixels)
+            {
+                if (pixel.a < 128)
+                {
+                    continue;
+                }
+
+                var index =
+                    ((pixel.r >> 5) << 6) |
+                    ((pixel.g >> 5) << 3) |
+                    (pixel.b >> 5);
+
+                counts[index]++;
+                sums[index] += new Vector3(pixel.r, pixel.g, pixel.b);
+            }
+
+            var dominantIndex = 0;
+
+            for (var i = 0; i < counts.Length; i++)
+            {
+                if (counts[i] > counts[dominantIndex])
+                {
+                    dominantIndex = i;
+                }
+            }
+
+            var dominantCount = counts[dominantIndex];
+            if (dominantCount == 0)
+            {
+                return Color.clear;
+            }
+
+            var accentIndex = dominantIndex;
+            var bestScore = 0f;
+
+            for (var i = 0; i < counts.Length; i++)
+            {
+                if (counts[i] == 0 || counts[i] < dominantCount * 0.02f)
+                {
+                    continue;
+                }
+
+                var average = sums[i] / counts[i] / 255f;
+                var color = new Color(average.x, average.y, average.z);
+
+                Color.RGBToHSV(color, out _, out var saturation, out var value);
+
+                if (value < 0.15f)
+                {
+                    continue;
+                }
+
+                var population = counts[i] / (float)dominantCount;
+                var score = saturation * Mathf.Sqrt(population);
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    accentIndex = i;
+                }
+            }
+
+            var accent = sums[accentIndex] / counts[accentIndex] / 255f;
+            return new Color(accent.x, accent.y, accent.z);
+        }
+
+        private static Texture2D CreateGlow(Texture2D source)
+        {
+            const int sampleSize = 32;
+
+            var target = RenderTexture.GetTemporary(
+                sampleSize, sampleSize, 0, RenderTextureFormat.ARGB32);
+
+            var previous = RenderTexture.active;
+            Texture2D? sample = null;
+            Color accentColor;
+
+            try
+            {
+                sample = new Texture2D(
+                    sampleSize, sampleSize, TextureFormat.RGBA32, false);
+
+                Graphics.Blit(source, target);
+                RenderTexture.active = target;
+
+                sample.ReadPixels(
+                    new Rect(0, 0, sampleSize, sampleSize), 0, 0, false);
+
+                accentColor = ExtractAccentColor(sample.GetPixels32());
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+
+                if (sample != null)
+                {
+                    DestroyImmediate(sample);
+                }
+            }
+
+            const int size = 32;
+            var pixels = new Color[size * size];
+
+            for (var y = 0; y < size; y++)
+            {
+                for (var x = 0; x < size; x++)
+                {
+                    var horizontal = x / (float)(size - 1);
+                    var vertical = y / (float)(size - 1);
+
+                    var pixel = accentColor;
+                    pixel.a *= 0.32f * (1f - horizontal) * vertical;
+
+                    pixels[y * size + x] = pixel;
+                }
+            }
+
+            var texture = new Texture2D(
+                size, size, TextureFormat.RGBA32, false)
+            {
+                hideFlags = HideFlags.HideAndDontSave,
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+
+            texture.SetPixels(pixels);
+            texture.Apply(false, true);
+
+            return texture;
         }
 
         private enum ContentTab

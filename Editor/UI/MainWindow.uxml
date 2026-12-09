@@ -13,6 +13,7 @@
         <ui:VisualElement name="content">
             <ui:Label name="placeholder" text="No item selected." />
             <ui:VisualElement name="header">
+                <ui:VisualElement name="glow" picking-mode="Ignore" />
                 <libooth:RemoteImage name="cover" />
                 <ui:VisualElement name="heading">
                     <ui:Label name="title" text="Select an item from the sidebar." />

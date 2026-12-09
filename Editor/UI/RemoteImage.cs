@@ -10,6 +10,8 @@ namespace Libooth.Editor.UI
 {
     public sealed class RemoteImage : Image
     {
+        public event Action<Texture2D?>? ImageChanged;
+
         private Uri? _source;
         private UnityWebRequest? _request;
         private Texture2D? _texture;
@@ -107,6 +109,7 @@ namespace Libooth.Editor.UI
 
                 _texture = DownloadHandlerTexture.GetContent(request);
                 image = _texture;
+                ImageChanged?.Invoke(_texture);
             }
             finally
             {
@@ -132,6 +135,7 @@ namespace Libooth.Editor.UI
             }
 
             image = null;
+            ImageChanged?.Invoke(null);
 
             if (_texture != null)
             {

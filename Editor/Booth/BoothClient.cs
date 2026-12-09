@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
@@ -102,6 +103,84 @@ namespace Libooth.Editor.Booth
             return GetLibraryItemsAsync(
                 new Uri($"https://accounts.booth.pm/library/free_downloads?page={page}"),
                 cancellationToken);
+        }
+
+        public async Task DownloadAsync(
+            Downloadable downloadable,
+            FileInfo destination,
+            IProgress<DownloadProgress>? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            using var response = await _httpClient.GetAsync(
+                downloadable.DownloadUrl,
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken).ConfigureAwait(false);
+
+            response.EnsureSuccessStatusCode();
+
+            var responseUrl = response.RequestMessage?.RequestUri;
+            if (responseUrl?.AbsolutePath.TrimEnd('/') == "/users/sign_in")
+            {
+                throw new InvalidOperationException(
+                    "BOOTH authentication is invalid. The download request was redirected to the sign-in page.");
+            }
+
+            var mediaType = response.Content.Headers.ContentType?.MediaType;
+            if (mediaType is "text/html" or "application/xhtml+xml")
+            {
+                throw new InvalidOperationException(
+                    "BOOTH returned an HTML page instead of a downloadable file.");
+            }
+
+            await using var input = await response.Content
+                .ReadAsStreamAsync()
+                .ConfigureAwait(false);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            destination.Directory?.Create();
+
+            var output = new FileStream(
+                destination.FullName,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 81920,
+                useAsync: true);
+
+            try
+            {
+                await using (output)
+                {
+                    var totalBytes = response.Content.Headers.ContentLength;
+                    var downloadedBytes = 0L;
+                    var buffer = new byte[81920];
+
+                    progress?.Report(new DownloadProgress(0, totalBytes));
+
+                    int count;
+                    while ((count = await input.ReadAsync(
+                                   buffer, 0, buffer.Length, cancellationToken)
+                               .ConfigureAwait(false)) != 0)
+                    {
+                        await output.WriteAsync(
+                                buffer, 0, count, cancellationToken)
+                            .ConfigureAwait(false);
+
+                        downloadedBytes += count;
+
+                        progress?.Report(
+                            new DownloadProgress(downloadedBytes, totalBytes));
+                    }
+
+                    await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+                }
+            }
+            catch
+            {
+                File.Delete(destination.FullName);
+                throw;
+            }
         }
 
         private async Task<(Item[] Items, bool HasNextPage)> GetLibraryItemsAsync(
@@ -452,6 +531,18 @@ namespace Libooth.Editor.Booth
         private static string BuildClassPredicate(string className)
         {
             return $"contains(concat(' ', normalize-space(@class), ' '), ' {className} ')";
+        }
+
+        public readonly struct DownloadProgress
+        {
+            public long DownloadedBytes { get; }
+            public long? TotalBytes { get; }
+
+            public DownloadProgress(long downloadedBytes, long? totalBytes)
+            {
+                DownloadedBytes = downloadedBytes;
+                TotalBytes = totalBytes;
+            }
         }
     }
 

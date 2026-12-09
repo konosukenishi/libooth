@@ -1,5 +1,158 @@
-.container {
+#layout {
     flex-grow: 1;
+    min-height: 0;
+}
+
+#sidebar {
+    min-width: 180px;
+    padding: 8px;
+}
+
+#search {
+    align-self: stretch;
+    width: auto;
+    max-width: none;
+}
+
+#items {
+    flex-grow: 1;
+    min-height: 0;
+}
+
+.item-row {
+    flex-direction: row;
+    flex-grow: 1;
+    align-items: center;
+    padding: 4px;
+}
+
+.item-thumbnail {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    margin-right: 8px;
+}
+
+.item-name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#content {
+    flex-grow: 1;
+    min-width: 240px;
+    min-height: 0;
+}
+
+#content.empty {
     justify-content: center;
     align-items: center;
+}
+
+#placeholder {
+    display: none;
+}
+
+#content.empty #placeholder {
+    display: flex;
+}
+
+#header {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+    height: 109px;
+    padding: 12px;
+    border-bottom-width: 1px;
+    border-bottom-color: rgba(128, 128, 128, 0.35);
+}
+
+#cover {
+    flex-shrink: 0;
+    width: 84px;
+    height: 84px;
+    margin-right: 12px;
+}
+
+#heading {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+#title {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-size: 18px;
+    -unity-font-style: bold;
+    text-overflow: ellipsis;
+}
+
+#tabs .unity-toolbar-toggle {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    justify-content: center;
+    min-width: 0;
+    margin: 0;
+    padding: 4px 8px;
+}
+
+#tabs .unity-toolbar-toggle:checked {
+    background-color: var(--unity-colors-highlight-background);
+    color: var(--unity-colors-highlight-foreground);
+}
+
+#tabs .unity-toggle__input {
+    flex-grow: 1;
+    justify-content: center;
+    margin: 0;
+}
+
+#tabs :checked .unity-toggle__input {
+    background-color: var(--unity-colors-highlight-background);
+}
+
+#tabs .unity-toggle__text {
+    opacity: 0.5;
+}
+
+#tabs :checked .unity-toggle__text {
+    opacity: 1;
+}
+
+#body {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+}
+
+.tab-content {
+    margin: 12px;
+}
+
+.variation {
+    margin-bottom: 16px;
+}
+
+.variation-name {
+    white-space: normal;
+}
+
+.downloadable {
+    margin-top: 8px;
+    padding: 8px;
+}
+
+.downloadable-name {
+    margin: 0;
+    white-space: normal;
+}
+
+.description {
+    white-space: normal;
 }

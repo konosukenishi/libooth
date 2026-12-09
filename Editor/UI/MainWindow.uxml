@@ -1,6 +1,28 @@
-<ui:UXML xmlns:ui="UnityEngine.UIElements">
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:uie="UnityEditor.UIElements"
+         xmlns:libooth="Libooth.Editor.UI">
     <ui:Style src="MainWindow.uss" />
-    <ui:VisualElement class="container">
-        <ui:Label text="shhh... let's not leak our hard work"/>
-    </ui:VisualElement>
+    <ui:TwoPaneSplitView name="layout"
+                         fixed-pane-initial-dimension="260"
+                         view-data-key="layout">
+        <ui:VisualElement name="sidebar">
+            <uie:ToolbarSearchField name="search" />
+            <ui:ListView name="items"
+                         fixed-item-height="56" />
+        </ui:VisualElement>
+        <ui:VisualElement name="content">
+            <ui:Label name="placeholder" text="No item selected." />
+            <ui:VisualElement name="header">
+                <libooth:RemoteImage name="cover" />
+                <ui:VisualElement name="heading">
+                    <ui:Label name="title" text="Select an item from the sidebar." />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <uie:Toolbar name="tabs">
+                <uie:ToolbarToggle name="downloadables-tab" text="Downloads" />
+                <uie:ToolbarToggle name="description-tab" text="Description" />
+            </uie:Toolbar>
+            <ui:ScrollView name="body" horizontal-scroller-visibility="Hidden" />
+        </ui:VisualElement>
+    </ui:TwoPaneSplitView>
 </ui:UXML>

@@ -1,0 +1,114 @@
+#nullable enable
+
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Libooth.Editor.Booth;
+
+namespace Libooth.Editor
+{
+    public sealed class DownloadCache
+    {
+        public static DownloadCache Local { get; } = new(
+            new DirectoryInfo(Path.Combine(
+                Environment.GetFolderPath(
+                    Environment.SpecialFolder.LocalApplicationData),
+                "dev.konosuke.libooth",
+                "Cache")));
+
+        public event Action? Changed;
+
+        private readonly DirectoryInfo _directory;
+
+        public DownloadCache(DirectoryInfo directory)
+        {
+            _directory = directory;
+        }
+
+        public bool IsCached(string downloadableId)
+        {
+            return File.Exists(GetPath(downloadableId));
+        }
+
+        public async Task<FileInfo> GetCacheOrDownloadAsync(
+            BoothClient client,
+            Downloadable downloadable,
+            IProgress<BoothClient.DownloadProgress>? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var path = GetPath(downloadable.Id);
+
+            if (File.Exists(path))
+            {
+                return new FileInfo(path);
+            }
+
+            _directory.Create();
+
+            var partial = new FileInfo(
+                path + "." + Guid.NewGuid().ToString("N") + ".part");
+
+            try
+            {
+                await client.DownloadAsync(
+                    downloadable, partial, progress, cancellationToken);
+
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (partial.Length == 0)
+                {
+                    throw new InvalidDataException(
+                        "The downloaded file is empty.");
+                }
+
+                try
+                {
+                    File.Move(partial.FullName, path);
+                }
+                catch (IOException) when (File.Exists(path))
+                {
+                    // Another download has already populated the cache.
+                }
+            }
+            finally
+            {
+                File.Delete(partial.FullName);
+            }
+
+            Changed?.Invoke();
+            return new FileInfo(path);
+        }
+
+        public void ClearCache(string downloadableId)
+        {
+            var path = GetPath(downloadableId);
+
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            File.Delete(path);
+            Changed?.Invoke();
+        }
+
+        private string GetPath(string downloadableId)
+        {
+            if (string.IsNullOrEmpty(downloadableId) ||
+                downloadableId.Any(character => character is < '0' or > '9'))
+            {
+                throw new ArgumentException(
+                    "The downloadable ID must contain only ASCII digits.",
+                    nameof(downloadableId));
+            }
+
+            return Path.Combine(
+                _directory.FullName,
+                downloadableId + ".download");
+        }
+    }
+}

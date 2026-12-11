@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Libooth.Editor.Booth;
+using Libooth.Editor.UI.Icons;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
@@ -17,10 +18,14 @@ namespace Libooth.Editor.UI
     public sealed class MainWindow : EditorWindow
     {
         [SerializeField] private VisualTreeAsset? uxml;
+        [SerializeField] private Texture2D? openIcon;
+        [SerializeField] private Texture2D? cachedIcon;
         [SerializeField] private ContentTab selectedTab;
 
         private readonly List<Item> _items = new();
         private readonly List<Item> _filteredItems = new();
+
+        private BoothClient? _client;
 
         private Item? _selectedItem;
 
@@ -126,6 +131,8 @@ namespace Libooth.Editor.UI
             {
                 throw new InvalidOperationException("The window UI has not been initialized.");
             }
+
+            _client = client;
 
             _tokenSource?.Cancel();
 
@@ -268,6 +275,20 @@ namespace Libooth.Editor.UI
             }
         }
 
+        private void UpdateCacheState()
+        {
+            if (_body == null)
+            {
+                return;
+            }
+
+            _body.Query<Box>(className: "downloadable")
+                .ForEach(card =>
+                    card.EnableInClassList(
+                        "cached",
+                        DownloadCache.Local.IsCached((string)card.userData)));
+        }
+
         private void UpdateBody()
         {
             _body.Clear();
@@ -303,7 +324,10 @@ namespace Libooth.Editor.UI
 
                         foreach (var downloadable in variation.Downloadables)
                         {
-                            var card = new Box();
+                            var card = new Box
+                            {
+                                userData = downloadable.Id
+                            };
                             card.AddToClassList("downloadable");
 
                             var name = new Label(downloadable.Name)
@@ -311,8 +335,69 @@ namespace Libooth.Editor.UI
                                 enableRichText = false
                             };
                             name.AddToClassList("downloadable-name");
-
                             card.Add(name);
+
+                            var cached = new Image
+                            {
+                                image = cachedIcon,
+                                tooltip = "Downloaded",
+                                scaleMode = ScaleMode.ScaleToFit,
+                                pickingMode = PickingMode.Ignore
+                            };
+                            cached.AddToClassList("icon");
+                            cached.AddToClassList("downloadable-cached");
+                            card.Add(cached);
+
+                            var clear = new Button(() =>
+                            {
+                                try
+                                {
+                                    DownloadCache.Local.ClearCache(downloadable.Id);
+                                }
+                                catch (Exception exception)
+                                {
+                                    Debug.LogException(exception);
+
+                                    EditorUtility.DisplayDialog(
+                                        "Clear cache filed",
+                                        "Could not delete the cached file. See the Console for details.",
+                                        "OK");
+                                }
+                            })
+                            {
+                                text = "Clear cache"
+                            };
+                            clear.AddToClassList("clear-cache-button");
+                            card.Add(clear);
+
+                            var client = _client;
+                            if (client != null)
+                            {
+                                var open = new IconButton(async () =>
+                                {
+                                    var window = CreateInstance<DownloadableWindow>();
+
+                                    window.ShowUtility();
+                                    window.position = new Rect(
+                                        position.center.x - 190,
+                                        position.center.y - 260,
+                                        380,
+                                        520);
+
+                                    await window.LoadDownloadableAsync(
+                                        client,
+                                        downloadable,
+                                        item.ThumbnailUrl);
+                                })
+                                {
+                                    text = "Open",
+                                    icon = Icon.PackageOpen
+                                };
+                                open.AddToClassList("open-button");
+
+                                card.Add(open);
+                            }
+
                             section.Add(card);
                         }
 
@@ -340,6 +425,8 @@ namespace Libooth.Editor.UI
                 default:
                     throw new InvalidEnumArgumentException();
             }
+
+            UpdateCacheState();
         }
 
         private void UpdateGlow(Texture2D? source)
@@ -361,8 +448,19 @@ namespace Libooth.Editor.UI
             _glow.style.backgroundImage = new StyleBackground(_glowTexture);
         }
 
+        private void OnEnable()
+        {
+            DownloadCache.Local.Changed += UpdateCacheState;
+        }
+
+        public void OnFocus()
+        {
+            UpdateCacheState();
+        }
+
         private void OnDisable()
         {
+            DownloadCache.Local.Changed -= UpdateCacheState;
             _tokenSource?.Cancel();
         }
 

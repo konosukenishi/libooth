@@ -1,0 +1,26 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:libooth="Libooth.Editor.UI">
+    <ui:Style src="DownloadableWindow.uss" />
+    <ui:VisualElement name="header">
+        <libooth:RemoteImage name="thumbnail" />
+        <ui:Label name="title" />
+    </ui:VisualElement>
+    <ui:VisualElement name="progress">
+        <ui:ProgressBar name="progress-bar" />
+        <ui:Label name="progress-text" />
+    </ui:VisualElement>
+    <ui:VisualElement name="body">
+        <ui:TreeView name="unity-packages" fixed-item-height="26" />
+        <ui:Label name="placeholder"
+                  text="No Unity packages were found in this download." />
+    </ui:VisualElement>
+    <ui:VisualElement name="footer">
+        <ui:VisualElement class="footer-actions">
+            <ui:Button name="save" text="Save as..." />
+        </ui:VisualElement>
+        <ui:VisualElement class="footer-actions">
+            <ui:Button name="cancel" text="Cancel" />
+            <libooth:IconButton name="import" text="Import" icon="PackagePlus" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

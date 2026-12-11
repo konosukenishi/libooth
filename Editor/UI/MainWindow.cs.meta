@@ -6,6 +6,8 @@ MonoImporter:
   defaultReferences:
   - m_ViewDataDictionary: {instanceID: 0}
   - uxml: {fileID: 9197481963319205126, guid: ac5b662ea78941629a4c73731853184c, type: 3}
+  - openIcon: {fileID: 2800000, guid: 6fdc319965154d70bddb6d51db6bc3f4, type: 3}
+  - cachedIcon: {fileID: 2800000, guid: fb8dc36ebd2a4909846fbeee691587ca, type: 3}
   executionOrder: 0
   icon: {instanceID: 0}
   userData: 

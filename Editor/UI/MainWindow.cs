@@ -57,7 +57,7 @@ namespace Libooth.Editor.UI
             typeof(MainWindow),
             KeyCode.F,
             ShortcutModifiers.Action)]
-        public static void FocusSearch(ShortcutArguments arguments)
+        private static void FocusSearch(ShortcutArguments arguments)
         {
             var window = (MainWindow)arguments.context;
             window._searchField.Q<TextField>().Focus();
@@ -386,6 +386,13 @@ namespace Libooth.Editor.UI
                                         position.center.y - 260,
                                         380,
                                         520);
+                                    
+                                    window.Focus();
+
+                                    window.rootVisualElement.schedule.Execute(() =>
+                                    {
+                                        window.rootVisualElement.Q<Button>("cancel").Focus();
+                                    });
 
                                     await window.LoadDownloadableAsync(
                                         client,

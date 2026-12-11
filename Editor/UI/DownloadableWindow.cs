@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Libooth.Editor.Booth;
 using UnityEditor;
+using UnityEditor.ShortcutManagement;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -61,6 +62,24 @@ namespace Libooth.Editor.UI
                 }
 
                 uxml.CloneTree(rootVisualElement);
+                
+                rootVisualElement.RegisterCallback<KeyDownEvent>(evt =>
+                {
+                    if (evt.keyCode != KeyCode.Escape)
+                    {
+                        return;
+                    }
+                    
+                    evt.PreventDefault();
+                    evt.StopPropagation();
+                    
+                    if (_cancellationTokenSource != null && _downloadedFile == null)
+                    {
+                        return;
+                    }
+
+                    Close();
+                }, TrickleDown.TrickleDown);
 
                 _progressContainer = rootVisualElement.Q("progress");
                 _progressBar = rootVisualElement.Q<ProgressBar>("progress-bar");
@@ -534,7 +553,7 @@ namespace Libooth.Editor.UI
                 {
                     return;
                 }
-                
+
                 Debug.LogError($"Unity package import failed: {error}");
                 Cleanup(packageName);
             }

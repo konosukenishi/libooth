@@ -109,7 +109,6 @@ namespace Libooth.Editor.UI
                     var nameLabel = new Label
                     {
                         name = "name",
-                        enableRichText = false,
                         pickingMode = PickingMode.Ignore
                     };
 

@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Libooth.Editor.Booth;
 using Libooth.Editor.UI.Icons;
 using UnityEditor;
+using UnityEditor.ShortcutManagement;
 using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -51,6 +52,17 @@ namespace Libooth.Editor.UI
             GetWindow<MainWindow>("Libooth");
         }
 
+        [Shortcut(
+            "Libooth/Focus Search",
+            typeof(MainWindow),
+            KeyCode.F,
+            ShortcutModifiers.Action)]
+        public static void FocusSearch(ShortcutArguments arguments)
+        {
+            var window = (MainWindow)arguments.context;
+            window._searchField.Q<TextField>().Focus();
+        }
+
         public void CreateGUI()
         {
             minSize = new Vector2(560, 360);
@@ -76,8 +88,6 @@ namespace Libooth.Editor.UI
             _downloadablesTab = rootVisualElement.Q<ToolbarToggle>("downloadables-tab");
             _descriptionTab = rootVisualElement.Q<ToolbarToggle>("description-tab");
 
-            _titleLabel.enableRichText = false;
-
             _itemListView.makeItem = () =>
             {
                 var itemContainer = new VisualElement();
@@ -90,8 +100,7 @@ namespace Libooth.Editor.UI
 
                 var nameLabel = new Label
                 {
-                    name = "name",
-                    enableRichText = false
+                    name = "name"
                 };
 
                 itemContainer.Add(thumbnailImage);
@@ -115,7 +124,7 @@ namespace Libooth.Editor.UI
                 SelectItem(selection.OfType<Item>().FirstOrDefault());
 
             _coverImage.ImageChanged += UpdateGlow;
-
+            
             _searchField.RegisterValueChangedCallback(_ => UpdateList());
             _downloadablesTab.RegisterValueChangedCallback(_ => SelectTab(ContentTab.Downloadables));
             _descriptionTab.RegisterValueChangedCallback(_ => SelectTab(ContentTab.Description));
@@ -277,12 +286,13 @@ namespace Libooth.Editor.UI
         private void UpdateCacheState()
         {
             if (_bodyScrollView != null)
-            { 
+            {
                 _bodyScrollView.Query<Box>(className: "downloadable")
                     .ForEach(card =>
                         card.EnableInClassList(
                             "cached",
-                            DownloadCache.Local.IsCached((string)card.userData)));return;
+                            DownloadCache.Local.IsCached((string)card.userData)));
+                return;
             }
         }
 
@@ -327,10 +337,7 @@ namespace Libooth.Editor.UI
                             };
                             downloadableCard.AddToClassList("downloadable");
 
-                            var nameLabel = new Label(downloadable.Name)
-                            {
-                                enableRichText = false
-                            };
+                            var nameLabel = new Label(downloadable.Name);
                             nameLabel.AddToClassList("downloadable-name");
                             downloadableCard.Add(nameLabel);
 

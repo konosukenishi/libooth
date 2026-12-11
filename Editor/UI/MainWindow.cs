@@ -122,6 +122,15 @@ namespace Libooth.Editor.UI
             _itemListView.itemsSource = _filteredItems;
             _itemListView.selectionChanged += selection =>
                 SelectItem(selection.OfType<Item>().FirstOrDefault());
+            
+            _titleLabel.enableRichText = false;
+            _titleLabel.AddManipulator(new Clickable(() =>
+            {
+                if (_selectedItem is { } item)
+                {
+                    Application.OpenURL(item.Url.AbsoluteUri);
+                }
+            }));
 
             _coverImage.ImageChanged += UpdateGlow;
             

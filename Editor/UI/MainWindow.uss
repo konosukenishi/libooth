@@ -118,12 +118,22 @@
 }
 
 #title {
+    align-self: flex-start;
+    max-width: 100%;
+    cursor: link;
     margin: 0;
     padding: 0;
+    border-bottom-width: 1;
+    border-bottom-color: transparent;
     overflow: hidden;
     font-size: 18px;
     -unity-font-style: bold;
     text-overflow: ellipsis;
+}
+
+#title:hover {
+    border-bottom-color: var(--unity-colors-link-text);
+    color: var(--unity-colors-link-text);
 }
 
 #tabs .unity-toolbar-toggle {

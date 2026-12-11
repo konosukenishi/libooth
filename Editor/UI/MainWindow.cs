@@ -410,12 +410,16 @@ namespace Libooth.Editor.UI
 
                 case ContentTab.Description:
                 {
-                    var description = new Label(item.Description)
+                    var descriptionLabel = new Label(item.Description)
                     {
-                        enableRichText = false
+                        selection =
+                        {
+                            isSelectable = true
+                        }
                     };
-                    description.AddToClassList("description");
-                    tabContent.Add(description);
+
+                    descriptionLabel.AddToClassList("description");
+                    tabContent.Add(descriptionLabel);
                     break;
                 }
                 default:

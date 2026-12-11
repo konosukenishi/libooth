@@ -5,12 +5,14 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
 using HtmlAgilityPack;
+using UnityEngine;
 
 namespace Libooth.Editor.Booth
 {
@@ -256,7 +258,7 @@ namespace Libooth.Editor.Booth
                 $".//div[{BuildClassPredicate("summary")}]//h2");
 
             var descriptionNode = itemNode.SelectSingleNode(
-                $".//div[{BuildClassPredicate("js-market-item-detail-description")}]/p");
+                $".//div[{BuildClassPredicate("js-market-item-detail-description")}]");
 
             var thumbnailNode = documentNode.SelectSingleNodeOrThrow(
                 "//meta[@property='og:image']");
@@ -377,7 +379,14 @@ namespace Libooth.Editor.Booth
             return new Item(
                 id,
                 NormalizeText(nameNode.InnerText),
-                HtmlEntity.DeEntitize(descriptionNode?.InnerText ?? "").Trim(),
+                descriptionNode == null
+                    ? ""
+                    : ReplaceUrlsWithLinks(string.Join(
+                        "\n\n",
+                        new[] { descriptionNode }
+                            .Concat(descriptionNode.ParentNode.SelectNodesOrEmpty(
+                                $"following-sibling::div[1]/section/section[{BuildClassPredicate("shop__text")}]"))
+                            .Select(node => HtmlEntity.DeEntitize(node.InnerText).Trim()))),
                 itemUrl,
                 new Uri(itemUrl, thumbnailNode.GetDecodedAttributeValue("content")),
                 variations.ToArray());
@@ -526,6 +535,26 @@ namespace Libooth.Editor.Booth
         private static string NormalizeText(string text)
         {
             return Regex.Replace(HtmlEntity.DeEntitize(text), @"\s+", " ").Trim();
+        }
+
+        private static string ReplaceUrlsWithLinks(string text)
+        {
+            var escaped = text.Replace("<", "<noparse><</noparse>");
+
+            return Regex.Replace(
+                escaped,
+                @"https?://[^\s<>""'「」『』（）【】、。]+",
+                match =>
+                {
+                    if (!Uri.TryCreate(match.Value, UriKind.Absolute, out var url) ||
+                        string.IsNullOrEmpty(url.Host))
+                    {
+                        return match.Value;
+                    }
+
+                    return $"<a href=\"{url.AbsoluteUri}\">{match.Value}</a>";
+                },
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }
 
         private static string BuildClassPredicate(string className)

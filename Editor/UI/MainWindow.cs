@@ -29,17 +29,17 @@ namespace Libooth.Editor.UI
 
         private Item? _selectedItem;
 
-        private ListView _list = null!;
-        private ToolbarSearchField _search = null!;
-        private VisualElement _content = null!;
-        private VisualElement _glow = null!;
-        private VisualElement _header = null!;
-        private RemoteImage _cover = null!;
-        private Label _title = null!;
-        private VisualElement _tabs = null!;
+        private ListView _itemListView = null!;
+        private ToolbarSearchField _searchField = null!;
+        private VisualElement _contentContainer = null!;
+        private VisualElement _glowContainer = null!;
+        private VisualElement _headerContainer = null!;
+        private RemoteImage _coverImage = null!;
+        private Label _titleLabel = null!;
+        private VisualElement _tabContainer = null!;
         private ToolbarToggle _downloadablesTab = null!;
         private ToolbarToggle _descriptionTab = null!;
-        private ScrollView _body = null!;
+        private ScrollView _bodyScrollView = null!;
 
         private Texture2D? _glowTexture;
 
@@ -64,60 +64,59 @@ namespace Libooth.Editor.UI
 
             uxml.CloneTree(rootVisualElement);
 
-            _list = rootVisualElement.Q<ListView>("items");
-            _search = rootVisualElement.Q<ToolbarSearchField>("search");
-            _content = rootVisualElement.Q<VisualElement>("content");
-            _glow = rootVisualElement.Q<VisualElement>("glow");
-            _header = rootVisualElement.Q<VisualElement>("header");
-            _cover = rootVisualElement.Q<RemoteImage>("cover");
-            _title = rootVisualElement.Q<Label>("title");
-            _tabs = rootVisualElement.Q<VisualElement>("tabs");
-            _body = rootVisualElement.Q<ScrollView>("body");
+            _itemListView = rootVisualElement.Q<ListView>("items");
+            _searchField = rootVisualElement.Q<ToolbarSearchField>("search");
+            _contentContainer = rootVisualElement.Q<VisualElement>("content");
+            _glowContainer = rootVisualElement.Q<VisualElement>("glow");
+            _headerContainer = rootVisualElement.Q<VisualElement>("header");
+            _coverImage = rootVisualElement.Q<RemoteImage>("cover");
+            _titleLabel = rootVisualElement.Q<Label>("title");
+            _tabContainer = rootVisualElement.Q<VisualElement>("tabs");
+            _bodyScrollView = rootVisualElement.Q<ScrollView>("body");
             _downloadablesTab = rootVisualElement.Q<ToolbarToggle>("downloadables-tab");
             _descriptionTab = rootVisualElement.Q<ToolbarToggle>("description-tab");
 
-            _title.enableRichText = false;
+            _titleLabel.enableRichText = false;
 
-            _list.makeItem = () =>
+            _itemListView.makeItem = () =>
             {
-                var row = new VisualElement();
-                row.AddToClassList("item-row");
+                var itemContainer = new VisualElement();
+                itemContainer.AddToClassList("sidebar-item");
 
-                var thumbnail = new RemoteImage
+                var thumbnailImage = new RemoteImage
                 {
                     name = "thumbnail"
                 };
-                thumbnail.AddToClassList("item-thumbnail");
 
-                var name = new Label
+                var nameLabel = new Label
                 {
                     name = "name",
                     enableRichText = false
                 };
-                name.AddToClassList("item-name");
 
-                row.Add(thumbnail);
-                row.Add(name);
-                return row;
+                itemContainer.Add(thumbnailImage);
+                itemContainer.Add(nameLabel);
+
+                return itemContainer;
             };
 
-            _list.bindItem = (element, index) =>
+            _itemListView.bindItem = (element, index) =>
             {
                 var item = _filteredItems[index];
-                element.Q<RemoteImage>("thumbnail").Source = item.ThumbnailUrl;
-                element.Q<Label>("name").text = item.Name;
+                element.Q<RemoteImage>().Source = item.ThumbnailUrl;
+                element.Q<Label>().text = item.Name;
                 element.tooltip = item.Name;
             };
 
-            _list.unbindItem = (element, _) => { element.Q<RemoteImage>("thumbnail").Source = null; };
+            _itemListView.unbindItem = (element, _) => { element.Q<RemoteImage>("thumbnail").Source = null; };
 
-            _list.itemsSource = _filteredItems;
-            _list.selectionChanged += selection =>
+            _itemListView.itemsSource = _filteredItems;
+            _itemListView.selectionChanged += selection =>
                 SelectItem(selection.OfType<Item>().FirstOrDefault());
 
-            _cover.ImageChanged += UpdateGlow;
+            _coverImage.ImageChanged += UpdateGlow;
 
-            _search.RegisterValueChangedCallback(_ => UpdateList());
+            _searchField.RegisterValueChangedCallback(_ => UpdateList());
             _downloadablesTab.RegisterValueChangedCallback(_ => SelectTab(ContentTab.Downloadables));
             _descriptionTab.RegisterValueChangedCallback(_ => SelectTab(ContentTab.Description));
 
@@ -127,7 +126,7 @@ namespace Libooth.Editor.UI
 
         public async Task RefreshItemsAsync(BoothClient client)
         {
-            if (_list == null)
+            if (_itemListView == null)
             {
                 throw new InvalidOperationException("The window UI has not been initialized.");
             }
@@ -237,36 +236,36 @@ namespace Libooth.Editor.UI
 
             var display = item == null ? DisplayStyle.None : DisplayStyle.Flex;
 
-            _content.EnableInClassList("empty", item == null);
+            _contentContainer.EnableInClassList("empty", item == null);
 
-            _header.style.display = display;
-            _tabs.style.display = display;
-            _body.style.display = display;
+            _headerContainer.style.display = display;
+            _tabContainer.style.display = display;
+            _bodyScrollView.style.display = display;
 
-            _cover.Source = item?.ThumbnailUrl;
-            _title.text = item?.Name;
-            _title.tooltip = item?.Name;
+            _coverImage.Source = item?.ThumbnailUrl;
+            _titleLabel.text = item?.Name;
+            _titleLabel.tooltip = item?.Name;
 
             UpdateBody();
         }
 
         private void UpdateList()
         {
-            var selectedItemId = (_list.selectedItem as Item)?.Id;
-            var searchQuery = _search.value.Trim();
+            var selectedItemId = (_itemListView.selectedItem as Item)?.Id;
+            var searchQuery = _searchField.value.Trim();
 
-            _list.SetSelectionWithoutNotify(Array.Empty<int>());
+            _itemListView.SetSelectionWithoutNotify(Array.Empty<int>());
             _filteredItems.Clear();
             _filteredItems.AddRange(_items.Where(item =>
                 item.Name.IndexOf(searchQuery, StringComparison.OrdinalIgnoreCase) >= 0));
 
-            _list.Rebuild();
+            _itemListView.Rebuild();
 
             var index = _filteredItems.FindIndex(item => item.Id == selectedItemId);
 
             if (index >= 0)
             {
-                _list.SetSelectionWithoutNotify(new[] { index });
+                _itemListView.SetSelectionWithoutNotify(new[] { index });
                 SelectItem(_filteredItems[index]);
             }
             else
@@ -277,22 +276,20 @@ namespace Libooth.Editor.UI
 
         private void UpdateCacheState()
         {
-            if (_body == null)
-            {
-                return;
+            if (_bodyScrollView != null)
+            { 
+                _bodyScrollView.Query<Box>(className: "downloadable")
+                    .ForEach(card =>
+                        card.EnableInClassList(
+                            "cached",
+                            DownloadCache.Local.IsCached((string)card.userData)));return;
             }
-
-            _body.Query<Box>(className: "downloadable")
-                .ForEach(card =>
-                    card.EnableInClassList(
-                        "cached",
-                        DownloadCache.Local.IsCached((string)card.userData)));
         }
 
         private void UpdateBody()
         {
-            _body.Clear();
-            _body.scrollOffset = Vector2.zero;
+            _bodyScrollView.Clear();
+            _bodyScrollView.scrollOffset = Vector2.zero;
 
             var item = _selectedItem;
             if (item == null)
@@ -302,7 +299,7 @@ namespace Libooth.Editor.UI
 
             var tabContent = new VisualElement();
             tabContent.AddToClassList("tab-content");
-            _body.Add(tabContent);
+            _bodyScrollView.Add(tabContent);
 
             switch (selectedTab)
             {
@@ -315,38 +312,37 @@ namespace Libooth.Editor.UI
                             continue;
                         }
 
-                        var section = new Foldout()
+                        var variationFoldout = new Foldout
                         {
                             text = string.IsNullOrWhiteSpace(variation.Name) ? "Downloadables" : variation.Name,
                             value = true
                         };
-                        section.AddToClassList("variation");
+                        variationFoldout.AddToClassList("variation");
 
                         foreach (var downloadable in variation.Downloadables)
                         {
-                            var card = new Box
+                            var downloadableCard = new Box
                             {
                                 userData = downloadable.Id
                             };
-                            card.AddToClassList("downloadable");
+                            downloadableCard.AddToClassList("downloadable");
 
-                            var name = new Label(downloadable.Name)
+                            var nameLabel = new Label(downloadable.Name)
                             {
                                 enableRichText = false
                             };
-                            name.AddToClassList("downloadable-name");
-                            card.Add(name);
+                            nameLabel.AddToClassList("downloadable-name");
+                            downloadableCard.Add(nameLabel);
 
-                            var cached = new Image
+                            var cachedImage = new Image
                             {
                                 image = cachedIcon,
                                 tooltip = "Downloaded",
                                 scaleMode = ScaleMode.ScaleToFit,
                                 pickingMode = PickingMode.Ignore
                             };
-                            cached.AddToClassList("icon");
-                            cached.AddToClassList("downloadable-cached");
-                            card.Add(cached);
+                            cachedImage.AddToClassList("downloadable-cached-icon");
+                            downloadableCard.Add(cachedImage);
 
                             var clear = new Button(() =>
                             {
@@ -359,7 +355,7 @@ namespace Libooth.Editor.UI
                                     Debug.LogException(exception);
 
                                     EditorUtility.DisplayDialog(
-                                        "Clear cache filed",
+                                        "Clear cache failed",
                                         "Could not delete the cached file. See the Console for details.",
                                         "OK");
                                 }
@@ -368,7 +364,7 @@ namespace Libooth.Editor.UI
                                 text = "Clear cache"
                             };
                             clear.AddToClassList("clear-cache-button");
-                            card.Add(clear);
+                            downloadableCard.Add(clear);
 
                             var client = _client;
                             if (client != null)
@@ -395,13 +391,13 @@ namespace Libooth.Editor.UI
                                 };
                                 open.AddToClassList("open-button");
 
-                                card.Add(open);
+                                downloadableCard.Add(open);
                             }
 
-                            section.Add(card);
+                            variationFoldout.Add(downloadableCard);
                         }
 
-                        tabContent.Add(section);
+                        tabContent.Add(variationFoldout);
                     }
 
                     if (tabContent.childCount == 0)
@@ -431,7 +427,7 @@ namespace Libooth.Editor.UI
 
         private void UpdateGlow(Texture2D? source)
         {
-            _glow.style.backgroundImage = StyleKeyword.None;
+            _glowContainer.style.backgroundImage = StyleKeyword.None;
 
             if (_glowTexture != null)
             {
@@ -445,7 +441,7 @@ namespace Libooth.Editor.UI
             }
 
             _glowTexture = CreateGlow(source);
-            _glow.style.backgroundImage = new StyleBackground(_glowTexture);
+            _glowContainer.style.backgroundImage = new StyleBackground(_glowTexture);
         }
 
         private void OnEnable()

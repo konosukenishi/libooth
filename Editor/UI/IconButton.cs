@@ -45,6 +45,10 @@ namespace Libooth.Editor.UI
         public IconButton(Action? clickEvent) : base(clickEvent)
         {
             AddToClassList("icon-button");
+            
+            style.flexDirection = FlexDirection.Row;
+            style.justifyContent = Justify.Center;
+            style.alignItems = Align.Center;
 
             _iconImage = new Image
             {

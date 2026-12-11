@@ -40,7 +40,7 @@ namespace Libooth.Editor.UI
         private ProgressBar _progressBar = null!;
         private Label _progressTextLabel = null!;
         private VisualElement _bodyContainer = null!;
-        private TreeView _unityPackagesTreeView = null!;
+        private TreeView _unityPackageTreeView = null!;
         private Button _saveButton = null!;
         private Button _cancelButton = null!;
         private Button _importButton = null!;
@@ -68,7 +68,7 @@ namespace Libooth.Editor.UI
                 _thumbnailImage = rootVisualElement.Q<RemoteImage>("thumbnail");
                 _titleLabel = rootVisualElement.Q<Label>("title");
                 _bodyContainer = rootVisualElement.Q<VisualElement>("body");
-                _unityPackagesTreeView = rootVisualElement.Q<TreeView>("unity-packages");
+                _unityPackageTreeView = rootVisualElement.Q<TreeView>("unity-packages");
                 _saveButton = rootVisualElement.Q<Button>("save");
                 _cancelButton = rootVisualElement.Q<Button>("cancel");
                 _importButton = rootVisualElement.Q<Button>("import");
@@ -76,7 +76,7 @@ namespace Libooth.Editor.UI
                 _saveButton.SetEnabled(false);
                 _importButton.SetEnabled(false);
 
-                _unityPackagesTreeView.makeItem = () =>
+                _unityPackageTreeView.makeItem = () =>
                 {
                     var rowContainer = new VisualElement();
                     rowContainer.AddToClassList("unity-package");
@@ -97,7 +97,7 @@ namespace Libooth.Editor.UI
                         }
 
                         _importButton.SetEnabled(_selectedUnityPackageIndices.Count > 0);
-                        _unityPackagesTreeView.RefreshItems();
+                        _unityPackageTreeView.RefreshItems();
                     });
 
                     var iconImage = new Image
@@ -105,7 +105,6 @@ namespace Libooth.Editor.UI
                         scaleMode = ScaleMode.ScaleToFit,
                         pickingMode = PickingMode.Ignore
                     };
-                    iconImage.AddToClassList("icon");
 
                     var nameLabel = new Label
                     {
@@ -121,9 +120,9 @@ namespace Libooth.Editor.UI
                     return rowContainer;
                 };
 
-                _unityPackagesTreeView.bindItem = (rowContainer, index) =>
+                _unityPackageTreeView.bindItem = (rowContainer, index) =>
                 {
-                    var item = _unityPackagesTreeView
+                    var item = _unityPackageTreeView
                         .GetItemDataForIndex<UnityPackageTreeViewItem>(index);
 
                     rowContainer.userData = item.Indices;
@@ -135,7 +134,7 @@ namespace Libooth.Editor.UI
                     toggle.SetValueWithoutNotify(count == item.Indices.Length);
                     toggle.showMixedValue = count > 0 && count < item.Indices.Length;
 
-                    rowContainer.Q<Image>().image = _unityPackagesTreeView.GetChildrenIdsForIndex(index).Any()
+                    rowContainer.Q<Image>().image = _unityPackageTreeView.GetChildrenIdsForIndex(index).Any()
                         ? folderIcon
                         : packageIcon;
 
@@ -188,7 +187,7 @@ namespace Libooth.Editor.UI
                 _progressTextLabel.text = "Loading...";
 
                 _bodyContainer.style.display = DisplayStyle.None;
-                _unityPackagesTreeView.SetRootItems(
+                _unityPackageTreeView.SetRootItems(
                     new List<TreeViewItemData<UnityPackageTreeViewItem>>());
 
                 _saveButton.SetEnabled(false);
@@ -246,7 +245,7 @@ namespace Libooth.Editor.UI
 
                 _bodyContainer.style.display = DisplayStyle.Flex;
                 _bodyContainer.EnableInClassList("empty", _unityPackages.Count == 0);
-                _unityPackagesTreeView.SetEnabled(true);
+                _unityPackageTreeView.SetEnabled(true);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -285,9 +284,9 @@ namespace Libooth.Editor.UI
                     unityPackage.Index))
                 .ToArray();
 
-            _unityPackagesTreeView.SetRootItems(CreateTreeItems(unityPackagePaths, 0));
-            _unityPackagesTreeView.Rebuild();
-            _unityPackagesTreeView.ExpandAll();
+            _unityPackageTreeView.SetRootItems(CreateTreeItems(unityPackagePaths, 0));
+            _unityPackageTreeView.Rebuild();
+            _unityPackageTreeView.ExpandAll();
 
             return;
 
@@ -430,13 +429,13 @@ namespace Libooth.Editor.UI
         private void OnFocus()
         {
             if (_saveButton != null &&
-                _unityPackagesTreeView != null &&
+                _unityPackageTreeView != null &&
                 _importButton != null)
             {
                 var available = _downloadedFile != null && File.Exists(_downloadedFile.FullName);
 
                 _saveButton.SetEnabled(available);
-                _unityPackagesTreeView.SetEnabled(available);
+                _unityPackageTreeView.SetEnabled(available);
                 _importButton.SetEnabled(
                     available && _selectedUnityPackageIndices.Count > 0);
             }

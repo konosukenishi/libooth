@@ -1,10 +1,3 @@
-.icon {
-    flex-shrink: 0;
-    width: 16px;
-    height: 16px;
-    --unity-image-tint-color: var(--unity-colors-label-text);
-}
-
 #layout {
     flex-grow: 1;
     min-height: 0;
@@ -26,23 +19,24 @@
     min-height: 0;
 }
 
-.item-row {
+.sidebar-item {
     flex-direction: row;
     flex-grow: 1;
     align-items: center;
     padding: 4px;
 }
 
-.item-thumbnail {
+.sidebar-item > RemoteImage {
     flex-shrink: 0;
     width: 44px;
     height: 44px;
     margin-right: 8px;
 }
 
-.item-name {
+.sidebar-item > Label {
     flex-grow: 1;
     flex-shrink: 1;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
 }
@@ -62,7 +56,7 @@
     display: none;
 }
 
-#content.empty #placeholder {
+#content.empty > #placeholder {
     display: flex;
 }
 
@@ -73,7 +67,7 @@
     height: 109px;
     padding: 12px;
     border-bottom-width: 1px;
-    border-bottom-color: rgba(128, 128, 128, 0.35);
+    border-bottom-color: var(--unity-colors-default-border);
 }
 
 #glow {
@@ -119,7 +113,7 @@
 
 #tabs .unity-toolbar-toggle:checked {
     background-color: var(--unity-colors-highlight-background);
-    color: var(--unity-colors-highlight-foreground);
+    color: var(--unity-colors-highlight-text-inactive);
 }
 
 #tabs .unity-toggle__input {
@@ -130,14 +124,6 @@
 
 #tabs :checked .unity-toggle__input {
     background-color: var(--unity-colors-highlight-background);
-}
-
-#tabs .unity-toggle__text {
-    opacity: 0.5;
-}
-
-#tabs :checked .unity-toggle__text {
-    opacity: 1;
 }
 
 #body {
@@ -170,43 +156,37 @@
     white-space: normal;
 }
 
-.downloadable-cached,
+.downloadable-cached-icon {
+    display: none;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    margin-right: 8px;
+    --unity-image-tint-color: var(--unity-colors-label-text);
+}
+
+.clear-cache-button,
+.open-button {
+    flex-shrink: 0;
+    padding: 5px 10px;
+}
+
 .clear-cache-button {
     display: none;
 }
 
-.downloadable.cached .downloadable-cached,
-.downloadable.cached .clear-cache-button {
+.downloadable.cached > .downloadable-cached-icon,
+.downloadable.cached > .clear-cache-button {
     display: flex;
 }
 
-.downloadable-cached {
-    margin-right: 8px;
-}
-
-.clear-cache-button {
-    flex-shrink: 0;
-    padding: 5px 10px;
-}
-
 .open-button {
-    flex-direction: row;
-    flex-shrink: 0;
-    justify-content: center;
-    align-items: center;
-    padding: 5px 10px;
     background-color: var(--unity-colors-highlight-background);
     color: var(--unity-colors-highlight-text-inactive);
 }
 
 .open-button > .icon {
-    margin-right: 4px;
     --unity-image-tint-color: var(--unity-colors-highlight-text-inactive);
-}
-
-.open-button > Label {
-    margin: 0;
-    color: var(--unity-colors-highlight-text-inactive);
 }
 
 .description {

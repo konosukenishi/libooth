@@ -1,10 +1,3 @@
-.icon {
-    flex-shrink: 0;
-    width: 16px;
-    height: 16px;
-    --unity-image-tint-color: var(--unity-colors-label-text);
-}
-
 #header {
     flex-direction: row;
     flex-shrink: 0;
@@ -55,7 +48,7 @@
     min-height: 0;
     margin: 0 12px;
     border-width: 1px;
-    border-color: rgba(128, 128, 128, 0.35);
+    border-color: var(--unity-colors-default-border);
 }
 
 #body.empty {
@@ -68,7 +61,7 @@
     min-height: 0;
 }
 
-#body.empty #unity-packages {
+#body.empty > #unity-packages {
     display: none;
 }
 
@@ -89,7 +82,11 @@
 }
 
 .unity-package > Image {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
     margin-right: 6px;
+    --unity-image-tint-color: var(--unity-colors-label-text);
 }
 
 .unity-package > Label {
@@ -108,7 +105,7 @@
     -unity-text-align: middle-center;
 }
 
-#body.empty #placeholder {
+#body.empty > #placeholder {
     display: flex;
 }
 
@@ -124,40 +121,19 @@
     align-items: center;
 }
 
-.footer-actions > IconButton,
-.footer-actions > Button {
-    flex-direction: row;
-    justify-content: center;
-    align-items: center;
+.footer-actions > .unity-button {
     padding: 5px 12px;
 }
 
-#import,
-#import:hover,
-#import:active {
+#import {
     background-color: var(--unity-colors-highlight-background);
     color: var(--unity-colors-highlight-text-inactive);
 }
 
 #import > .icon {
-    margin-right: 4px;
     --unity-image-tint-color: var(--unity-colors-highlight-text-inactive);
 }
 
 #import > Label {
-    margin: 0;
     color: var(--unity-colors-highlight-text-inactive);
-}
-
-#import:disabled {
-    background-color: var(--unity-colors-button-background);
-    color: var(--unity-colors-button-text);
-}
-
-#import:disabled > .icon {
-    --unity-image-tint-color: var(--unity-colors-button-text);
-}
-
-#import:disabled > Label {
-    color: var(--unity-colors-button-text);
 }

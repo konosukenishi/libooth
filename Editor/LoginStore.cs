@@ -39,13 +39,13 @@ namespace Libooth.Editor
             _file = file;
         }
 
-        public async Task<Dictionary<string, CookieContainer>> GetLogins()
+        public async Task<Dictionary<string, CookieContainer>> GetLoginsAsync()
         {
             await _semaphore.WaitAsync();
 
             try
             {
-                var logins = await ReadLogins();
+                var logins = await ReadLoginsAsync();
                 
                 return logins.ToDictionary(
                     login => login.Key,
@@ -70,7 +70,7 @@ namespace Libooth.Editor
             }
         }
 
-        public async Task SetLogin(
+        public async Task SetLoginAsync(
             string id,
             (Uri Origin, string Header)[] cookies)
         {
@@ -78,11 +78,11 @@ namespace Libooth.Editor
 
             try
             {
-                var logins = await ReadLogins();
+                var logins = await ReadLoginsAsync();
 
                 logins[id] = cookies;
 
-                await WriteLogins(logins);
+                await WriteLoginsAsync(logins);
             }
             finally
             {
@@ -90,20 +90,20 @@ namespace Libooth.Editor
             }
         }
 
-        public async Task<bool> RemoveLogin(string id)
+        public async Task<bool> RemoveLoginAsync(string id)
         {
             await _semaphore.WaitAsync();
 
             try
             {
-                var logins = await ReadLogins();
+                var logins = await ReadLoginsAsync();
 
                 if (!logins.Remove(id))
                 {
                     return false;
                 }
 
-                await WriteLogins(logins);
+                await WriteLoginsAsync(logins);
                 return true;
             }
             finally
@@ -112,7 +112,7 @@ namespace Libooth.Editor
             }
         }
 
-        private async Task<Dictionary<string, (Uri Origin, string Header)[]>> ReadLogins()
+        private async Task<Dictionary<string, (Uri Origin, string Header)[]>> ReadLoginsAsync()
         {
             if (!File.Exists(_file.FullName))
             {
@@ -136,7 +136,7 @@ namespace Libooth.Editor
             }
         }
 
-        private async Task WriteLogins(
+        private async Task WriteLoginsAsync(
             Dictionary<string, (Uri Origin, string Header)[]> logins)
         {
             var json = JsonSerializer.SerializeToUtf8Bytes(logins, JsonOptions);

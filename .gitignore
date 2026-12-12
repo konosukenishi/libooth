@@ -5,6 +5,10 @@
 /Test~/Logs/
 /Test~/UserSettings/
 
+# Native binaries
+/Plugins/**/*.dylib
+/Plugins/**/*.dll
+
 # IDE
 .idea/
 .vscode/

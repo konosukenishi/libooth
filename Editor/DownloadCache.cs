@@ -22,7 +22,7 @@ namespace Libooth.Editor
 
         private readonly DirectoryInfo _directory;
 
-        public DownloadCache(DirectoryInfo directory)
+        private DownloadCache(DirectoryInfo directory)
         {
             _directory = directory;
         }

@@ -1,0 +1,4 @@
+module CLiboothNative {
+    header "../../../abi.h"
+    export *
+}

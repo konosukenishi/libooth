@@ -752,7 +752,7 @@ namespace Libooth.Editor.UI
 
         private sealed class UserState
         {
-            public User User;
+            public readonly User User;
             public Item[] Items { get; private set; } = Array.Empty<Item>();
             public CookieContainer CookieContainer { get; }
 

@@ -1,4 +1,26 @@
+#login {
+    display: none;
+    flex-grow: 1;
+    justify-content: center;
+    align-items: center;
+}
+
+#login-placeholder {
+    margin-bottom: 12px;
+}
+
+#login-button {
+    padding: 8px 24px;
+    background-color: var(--unity-colors-highlight-background);
+    color: var(--unity-colors-highlight-text-inactive);
+}
+
+#login-button > .icon {
+    --unity-image-tint-color: var(--unity-colors-highlight-text-inactive);
+}
+
 #layout {
+    display: none;
     flex-grow: 1;
     min-height: 0;
 }
@@ -8,13 +30,38 @@
     padding: 8px;
 }
 
+#user,
 #search {
     align-self: stretch;
     align-items: center;
     width: auto;
     max-width: none;
     height: 28px;
-    margin-bottom: 8px;
+    margin: 0 0 8px;
+}
+
+#user {
+    flex-direction: row;
+    align-items: center;
+}
+
+#user-avatar {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    margin-right: 6px;
+}
+
+#user-name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#search {
     padding: 0 4px;
 }
 
@@ -77,12 +124,18 @@
     align-items: center;
 }
 
-#placeholder {
+#content-placeholder {
     display: none;
 }
 
-#content.empty > #placeholder {
+#content.empty > #content-placeholder {
     display: flex;
+}
+
+#content.empty > #header,
+#content.empty > #tabs,
+#content.empty > #body {
+    display: none;
 }
 
 #header {
@@ -168,8 +221,8 @@
     min-height: 0;
 }
 
-.tab-content {
-    margin: 12px;
+#body > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container {
+    padding: 12px;
 }
 
 .variation {

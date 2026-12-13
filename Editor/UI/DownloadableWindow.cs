@@ -9,7 +9,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Libooth.Editor.Booth;
 using UnityEditor;
-using UnityEditor.ShortcutManagement;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -21,19 +20,12 @@ namespace Libooth.Editor.UI
         private const string ZipExtension = ".zip";
 
         private const string SaveDirectoryKey = "dev.konosuke.libooth.SaveDirectory";
+        
+        public Downloadable? Downloadable { get; private set; }
 
         [SerializeField] private VisualTreeAsset? uxml;
         [SerializeField] private Texture2D? packageIcon;
         [SerializeField] private Texture2D? folderIcon;
-        [SerializeField] private Texture2D? importIcon;
-
-        private readonly List<(string Name, int Index)> _unityPackages = new();
-        private readonly HashSet<int> _selectedUnityPackageIndices = new();
-
-        private readonly TaskCompletionSource<bool> _guiCreated =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        private CancellationTokenSource? _cancellationTokenSource;
 
         private RemoteImage _thumbnailImage = null!;
         private Label _titleLabel = null!;
@@ -45,9 +37,15 @@ namespace Libooth.Editor.UI
         private Button _saveButton = null!;
         private Button _cancelButton = null!;
         private Button _importButton = null!;
+        
+        private readonly List<(string Name, int Index)> _unityPackages = new();
+        
+        private readonly HashSet<int> _selectedUnityPackageIndices = new();
 
-        private FileInfo? _downloadedFile;
-        private string? _downloadableName;
+        private readonly TaskCompletionSource<bool> _guiCreated =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        private CancellationTokenSource? _cancellationTokenSource;
 
         public void CreateGUI()
         {
@@ -73,7 +71,7 @@ namespace Libooth.Editor.UI
                     evt.PreventDefault();
                     evt.StopPropagation();
                     
-                    if (_cancellationTokenSource != null && _downloadedFile == null)
+                    if (_cancellationTokenSource != null)
                     {
                         return;
                     }
@@ -91,9 +89,6 @@ namespace Libooth.Editor.UI
                 _saveButton = rootVisualElement.Q<Button>("save");
                 _cancelButton = rootVisualElement.Q<Button>("cancel");
                 _importButton = rootVisualElement.Q<Button>("import");
-
-                _saveButton.SetEnabled(false);
-                _importButton.SetEnabled(false);
 
                 _unityPackageTreeView.makeItem = () =>
                 {
@@ -115,7 +110,7 @@ namespace Libooth.Editor.UI
                             }
                         }
 
-                        _importButton.SetEnabled(_selectedUnityPackageIndices.Count > 0);
+                        UpdateControls();
                         _unityPackageTreeView.RefreshItems();
                     });
 
@@ -163,6 +158,7 @@ namespace Libooth.Editor.UI
                 _cancelButton.clicked += Close;
                 _importButton.clicked += OnImportButtonClicked;
 
+                UpdateControls();
                 _guiCreated.TrySetResult(true);
             }
             catch (Exception exception)
@@ -182,14 +178,16 @@ namespace Libooth.Editor.UI
             _cancellationTokenSource = cancellationTokenSource;
 
             var cancellationToken = cancellationTokenSource.Token;
+            
+            Downloadable = downloadable;
 
             try
             {
                 await _guiCreated.Task;
                 cancellationToken.ThrowIfCancellationRequested();
-
-                _downloadedFile = null;
-                _downloadableName = downloadable.Name;
+                
+                _unityPackages.Clear();
+                _selectedUnityPackageIndices.Clear();
 
                 titleContent = new GUIContent(downloadable.Name);
 
@@ -208,15 +206,16 @@ namespace Libooth.Editor.UI
                 _unityPackageTreeView.SetRootItems(
                     new List<TreeViewItemData<UnityPackageTreeViewItem>>());
 
-                _saveButton.SetEnabled(false);
-                _importButton.SetEnabled(false);
+                UpdateControls();
+                
+                FileInfo? downloadedFile = null;
 
                 var progress = new Progress<BoothClient.DownloadProgress>(value =>
                 {
                     if (this == null ||
                         cancellationToken.IsCancellationRequested ||
                         _cancellationTokenSource?.Token != cancellationToken ||
-                        _downloadedFile != null)
+                        downloadedFile != null)
                     {
                         return;
                     }
@@ -235,7 +234,7 @@ namespace Libooth.Editor.UI
                     }
                 });
 
-                var downloadedFile = await DownloadCache.Local.GetCacheOrDownloadAsync(
+                downloadedFile = await DownloadCache.Local.GetCacheOrDownloadAsync(
                     client,
                     downloadable,
                     progress,
@@ -243,12 +242,8 @@ namespace Libooth.Editor.UI
 
                 cancellationToken.ThrowIfCancellationRequested();
 
-                _downloadedFile = downloadedFile;
-
                 _progressBar.value = 100;
                 _progressTextLabel.text = "Reading Unity packages...";
-
-                _saveButton.SetEnabled(true);
 
                 var unityPackages = await Task.Run(
                     () => FindUnityPackages(downloadedFile, downloadable.Name, cancellationToken),
@@ -263,7 +258,6 @@ namespace Libooth.Editor.UI
 
                 _bodyContainer.style.display = DisplayStyle.Flex;
                 _bodyContainer.EnableInClassList("empty", _unityPackages.Count == 0);
-                _unityPackageTreeView.SetEnabled(true);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -287,6 +281,11 @@ namespace Libooth.Editor.UI
                 if (ReferenceEquals(_cancellationTokenSource, cancellationTokenSource))
                 {
                     _cancellationTokenSource = null;
+
+                    if (this != null)
+                    {
+                        UpdateControls();
+                    }
                 }
             }
         }
@@ -343,30 +342,32 @@ namespace Libooth.Editor.UI
 
         private void OnSaveClicked()
         {
-            if (_downloadedFile is not { } downloadedFile)
+            if (Downloadable is not { } downloadable ||
+                _cancellationTokenSource != null)
             {
                 return;
             }
-
-            var directory = EditorPrefs.GetString(SaveDirectoryKey, "");
-
-            var path = EditorUtility.SaveFilePanel(
-                "Save download",
-                Directory.Exists(directory) ? directory : "",
-                _downloadableName,
-                "");
-
-            if (string.IsNullOrEmpty(path))
-            {
-                return;
-            }
-
-            EditorPrefs.SetString(
-                SaveDirectoryKey,
-                Path.GetDirectoryName(path));
 
             try
             {
+                var downloadedFile = DownloadCache.Local.GetCacheOrThrow(downloadable);
+                var directory = EditorPrefs.GetString(SaveDirectoryKey, "");
+
+                var path = EditorUtility.SaveFilePanel(
+                    "Save download",
+                    Directory.Exists(directory) ? directory : "",
+                    Downloadable!.Name,
+                    "");
+
+                if (string.IsNullOrEmpty(path))
+                {
+                    return;
+                }
+
+                EditorPrefs.SetString(
+                    SaveDirectoryKey,
+                    Path.GetDirectoryName(path));
+
                 downloadedFile.CopyTo(path, overwrite: true);
             }
             catch (Exception exception)
@@ -378,11 +379,16 @@ namespace Libooth.Editor.UI
                     "Could not save the downloaded file. See the Console for details.",
                     "OK");
             }
+            finally
+            {
+                UpdateControls();
+            }
         }
 
         private void OnImportButtonClicked()
         {
-            if (_downloadedFile is not { } downloadedFile || _downloadableName is not { } downloadableName)
+            if (Downloadable is not { } downloadable ||
+                _cancellationTokenSource != null)
             {
                 return;
             }
@@ -393,7 +399,9 @@ namespace Libooth.Editor.UI
 
             try
             {
-                using var zipArchive = Path.GetExtension(downloadableName).Equals(
+                var downloadedFile = DownloadCache.Local.GetCacheOrThrow(downloadable);
+                
+                using var zipArchive = Path.GetExtension(downloadable.Name).Equals(
                     ZipExtension,
                     StringComparison.OrdinalIgnoreCase)
                     ? ZipFile.OpenRead(downloadedFile.FullName)
@@ -442,25 +450,45 @@ namespace Libooth.Editor.UI
                     "Could not import the selected Unity package(s). See the Console for details.",
                     "OK");
             }
+            finally
+            {
+                UpdateControls();
+            }
+        }
+
+        private void UpdateControls()
+        {
+            if (_saveButton == null ||
+                _unityPackageTreeView == null ||
+                _importButton == null)
+            {
+                return;
+            }
+
+            var ready = Downloadable is { } downloadable &&
+                            DownloadCache.Local.IsCached(downloadable.Id) &&
+                            _cancellationTokenSource == null;
+            
+            _saveButton.SetEnabled(ready);
+            _unityPackageTreeView.SetEnabled(ready);
+            _importButton.SetEnabled(
+                ready && _selectedUnityPackageIndices.Count > 0);
+        }
+
+        private void OnEnable()
+        {
+            DownloadCache.Local.Changed += UpdateControls;
         }
 
         private void OnFocus()
         {
-            if (_saveButton != null &&
-                _unityPackageTreeView != null &&
-                _importButton != null)
-            {
-                var available = _downloadedFile != null && File.Exists(_downloadedFile.FullName);
-
-                _saveButton.SetEnabled(available);
-                _unityPackageTreeView.SetEnabled(available);
-                _importButton.SetEnabled(
-                    available && _selectedUnityPackageIndices.Count > 0);
-            }
+            UpdateControls();
         }
 
         private void OnDisable()
         {
+            DownloadCache.Local.Changed -= UpdateControls;
+            
             _cancellationTokenSource?.Cancel();
             _guiCreated.TrySetCanceled();
         }

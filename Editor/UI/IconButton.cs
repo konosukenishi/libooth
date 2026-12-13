@@ -1,7 +1,7 @@
 #nullable enable
 
 using System;
-using Libooth.Editor.UI.Icons;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -23,7 +23,24 @@ namespace Libooth.Editor.UI
             get => _icon;
             set
             {
-                var texture = value?.Load();
+                var fileName = value switch
+                {
+                    null => null,
+                    Icon.CircleCheck => "circle-check.png",
+                    Icon.Download => "download.png",
+                    Icon.Folder => "folder.png",
+                    Icon.LogIn => "log-in.png",
+                    Icon.Package => "package.png",
+                    Icon.PackageOpen => "package-open.png",
+                    Icon.PackagePlus => "package-plus.png",
+                    _ => throw new ArgumentOutOfRangeException(
+                        nameof(icon), icon, null)
+                };
+
+                var texture = fileName == null
+                    ? null
+                    : AssetDatabase.LoadAssetAtPath<Texture2D>(
+                        $"Packages/dev.konosuke.libooth/Editor/UI/Icons/{fileName}");
 
                 _icon = value;
                 _iconImage.image = texture;
@@ -45,7 +62,7 @@ namespace Libooth.Editor.UI
         public IconButton(Action? clickEvent) : base(clickEvent)
         {
             AddToClassList("icon-button");
-            
+
             style.flexDirection = FlexDirection.Row;
             style.justifyContent = Justify.Center;
             style.alignItems = Align.Center;
@@ -74,6 +91,17 @@ namespace Libooth.Editor.UI
             Add(_textLabel);
         }
 
+        public enum Icon
+        {
+            CircleCheck,
+            Download,
+            Folder,
+            LogIn,
+            Package,
+            PackageOpen,
+            PackagePlus
+        }
+
         public new class UxmlFactory : UxmlFactory<IconButton, UxmlTraits>
         {
         }
@@ -92,9 +120,9 @@ namespace Libooth.Editor.UI
                 CreationContext context)
             {
                 base.Init(element, attributes, context);
-                
+
                 var icon = _icon.GetValueFromBag(attributes, context);
-                
+
                 ((IconButton)element).icon = string.IsNullOrWhiteSpace(icon)
                     ? null
                     : (Icon)Enum.Parse(typeof(Icon), icon);

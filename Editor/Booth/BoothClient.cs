@@ -5,14 +5,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
-using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
 using HtmlAgilityPack;
-using UnityEngine;
 
 namespace Libooth.Editor.Booth
 {
@@ -25,7 +23,7 @@ namespace Libooth.Editor.Booth
             _httpClient = httpClient;
         }
 
-        public async Task<(string Id, string Name, Uri? IconUrl)> GetCurrentUserAsync(
+        public async Task<User> GetCurrentUserAsync(
             CancellationToken cancellationToken = default)
         {
             var document = await GetDocumentAsync(
@@ -56,7 +54,7 @@ namespace Libooth.Editor.Booth
 
             var icon = user.RootElement.GetProperty("thumbnail_url").GetString();
 
-            return (
+            return new User(
                 id,
                 name,
                 string.IsNullOrWhiteSpace(icon) ? null : new Uri(icon));

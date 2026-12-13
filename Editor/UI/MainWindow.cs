@@ -2,65 +2,248 @@
 
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Libooth.Editor.Booth;
-using Libooth.Editor.UI.Icons;
 using UnityEditor;
 using UnityEditor.ShortcutManagement;
 using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Button = UnityEngine.UIElements.Button;
+using Image = UnityEngine.UIElements.Image;
+using Label = UnityEngine.UIElements.Label;
+using Login = Libooth.Editor.Native.Login;
 
 namespace Libooth.Editor.UI
 {
     public sealed class MainWindow : EditorWindow
     {
+        private static readonly SemaphoreSlim UserStatesSemaphore = new(1, 1);
+        
+        private static List<UserState>? _userStates;
+
         [SerializeField] private VisualTreeAsset? uxml;
-        [SerializeField] private Texture2D? openIcon;
         [SerializeField] private Texture2D? cachedIcon;
-        [SerializeField] private ContentTab selectedTab;
 
-        private readonly List<Item> _items = new();
-        private readonly List<Item> _filteredItems = new();
-
-        private BoothClient? _client;
-
-        private Item? _selectedItem;
-
-        private ListView _itemListView = null!;
+        private VisualElement _loginContainer = null!;
+        private Button _loginButton = null!;
+        private TwoPaneSplitView _layoutContainer = null!;
+        private ToolbarMenu _userToolbarMenu = null!;
+        private RemoteImage _userAvatarImage = null!;
+        private Label _userNameLabel = null!;
         private ToolbarSearchField _searchField = null!;
+        private ListView _itemListView = null!;
         private VisualElement _contentContainer = null!;
-        private VisualElement _glowContainer = null!;
-        private VisualElement _headerContainer = null!;
+        private AmbientBackground _ambientBackground = null!;
         private RemoteImage _coverImage = null!;
         private Label _titleLabel = null!;
-        private VisualElement _tabContainer = null!;
         private ToolbarToggle _downloadablesTab = null!;
         private ToolbarToggle _descriptionTab = null!;
         private ScrollView _bodyScrollView = null!;
 
-        private Texture2D? _glowTexture;
+        private UserState? _selectedUserState;
+        private Item? _selectedItem;
+        private ContentTab _selectedContentTab;
 
-        private CancellationTokenSource? _tokenSource;
+        private readonly List<Item> _visibleItems = new();
 
         [MenuItem("Tools/Libooth")]
-        public static void ShowWindow()
+        private static void ShowWindow()
         {
             GetWindow<MainWindow>("Libooth");
         }
 
         [Shortcut(
-            "Libooth/Focus Search",
+            "Libooth/Focus Search Field",
             typeof(MainWindow),
             KeyCode.F,
             ShortcutModifiers.Action)]
-        private static void FocusSearch(ShortcutArguments arguments)
+        private static void FocusSearchField(ShortcutArguments arguments)
         {
             var window = (MainWindow)arguments.context;
-            window._searchField.Q<TextField>().Focus();
+
+            if (window._selectedUserState != null)
+            {
+                window._searchField.Q<TextField>().Focus();
+            }
+        }
+
+        private static async Task OnLoginButtonClickedAsync()
+        {
+            try
+            {
+                if (Login.IsInProgress)
+                {
+                    return;
+                }
+
+                var id = await Login.LoginAsync();
+
+                if (id == null)
+                {
+                    return;
+                }
+
+                await LoadUserStatesAsync(reload: true);
+
+                foreach (var window in Resources.FindObjectsOfTypeAll<MainWindow>())
+                {
+                    if (window._userToolbarMenu?.panel == null)
+                    {
+                        continue;
+                    }
+
+                    var userState = _userStates!.FirstOrDefault(userState => userState.User.Id == id)
+                                    ?? _userStates!.FirstOrDefault();
+
+                    window.SelectUserState(userState);
+                }
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+
+                EditorUtility.DisplayDialog(
+                    "Login failed",
+                    "Could not complete the login. See the Console for details.",
+                    "OK");
+            }
+        }
+
+        private async Task OnLogoutButtonClickedAsync()
+        {
+            if (_selectedUserState is not { } selectedUserState)
+            {
+                return;
+            }
+
+            var selectedUserId = selectedUserState.User.Id;
+            
+            await UserStatesSemaphore.WaitAsync();
+
+            try
+            {
+                await LoginStore.Local.RemoveLoginAsync(selectedUserId);
+
+                if (_userStates != null)
+                {
+                    foreach (var userState in _userStates
+                                 .Where(userState => userState.User.Id == selectedUserId))
+                    {
+                        userState.CancelItemLoadingTask();
+                    }
+
+                    _userStates.RemoveAll(userState => userState.User.Id == selectedUserId);
+                }
+
+                foreach (var window in Resources.FindObjectsOfTypeAll<MainWindow>())
+                {
+                    if (window._userToolbarMenu?.panel == null)
+                    {
+                        continue;
+                    }
+
+                    if (window._selectedUserState?.User.Id == selectedUserId)
+                    {
+                        window.SelectUserState(_userStates?.FirstOrDefault());
+                    }
+                    else
+                    {
+                        window.UpdateUserToolbarMenu();
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+
+                EditorUtility.DisplayDialog(
+                    "Logout failed",
+                    "Could not remove the saved login. See the Console for details.",
+                    "OK");
+            }
+            finally
+            {
+                UserStatesSemaphore.Release();
+            }
+        }
+
+        private static async Task LoadUserStatesAsync(
+            CancellationToken cancellationToken = default,
+            bool reload = false)
+        {
+            await UserStatesSemaphore.WaitAsync(cancellationToken);
+
+            try
+            {
+                if (_userStates != null && !reload)
+                {
+                    return;
+                }
+                
+                var logins = await LoginStore.Local.GetLoginsAsync();
+
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var userStates = new List<UserState>();
+
+                foreach (var (id, cookieContainer) in logins)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    try
+                    {
+                        using var httpClient = new HttpClient(new HttpClientHandler
+                        {
+                            CookieContainer = cookieContainer
+                        });
+
+                        var client = new BoothClient(httpClient);
+                        var user = await client.GetCurrentUserAsync(cancellationToken);
+
+                        cancellationToken.ThrowIfCancellationRequested();
+
+                        if (user.Id != id)
+                        {
+                            throw new InvalidOperationException(
+                                "The saved login does not match its user ID.");
+                        }
+
+                        userStates.Add(new UserState(
+                            user,
+                            cookieContainer));
+                    }
+                    catch (OperationCanceledException)
+                        when (cancellationToken.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception exception)
+                    {
+                        Debug.LogException(exception);
+                    }
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (_userStates != null)
+                {
+                    foreach (var userState in _userStates)
+                    {
+                        userState.CancelItemLoadingTask();
+                    }
+                }
+
+                _userStates = userStates;
+            }
+            finally
+            {
+                UserStatesSemaphore.Release();
+            }
         }
 
         public void CreateGUI()
@@ -76,17 +259,31 @@ namespace Libooth.Editor.UI
 
             uxml.CloneTree(rootVisualElement);
 
-            _itemListView = rootVisualElement.Q<ListView>("items");
+            _loginContainer = rootVisualElement.Q<VisualElement>("login");
+            _loginButton = rootVisualElement.Q<Button>("login-button");
+            _layoutContainer = rootVisualElement.Q<TwoPaneSplitView>("layout");
+            _userToolbarMenu = rootVisualElement.Q<ToolbarMenu>("user");
+            _userAvatarImage = rootVisualElement.Q<RemoteImage>("user-avatar");
+            _userNameLabel = rootVisualElement.Q<Label>("user-name");
             _searchField = rootVisualElement.Q<ToolbarSearchField>("search");
+            _itemListView = rootVisualElement.Q<ListView>("items");
             _contentContainer = rootVisualElement.Q<VisualElement>("content");
-            _glowContainer = rootVisualElement.Q<VisualElement>("glow");
-            _headerContainer = rootVisualElement.Q<VisualElement>("header");
+            _ambientBackground = rootVisualElement.Q<AmbientBackground>("glow");
             _coverImage = rootVisualElement.Q<RemoteImage>("cover");
             _titleLabel = rootVisualElement.Q<Label>("title");
-            _tabContainer = rootVisualElement.Q<VisualElement>("tabs");
             _bodyScrollView = rootVisualElement.Q<ScrollView>("body");
             _downloadablesTab = rootVisualElement.Q<ToolbarToggle>("downloadables-tab");
             _descriptionTab = rootVisualElement.Q<ToolbarToggle>("description-tab");
+
+            _loginButton.clicked += () => _ = OnLoginButtonClickedAsync();
+
+            _userToolbarMenu.Insert(0, _userAvatarImage);
+
+            _userToolbarMenu.Insert(1, _userNameLabel);
+
+            _searchField.RegisterValueChangedCallback(_ => UpdateItemListView());
+
+            _itemListView.itemsSource = _visibleItems;
 
             _itemListView.makeItem = () =>
             {
@@ -100,7 +297,8 @@ namespace Libooth.Editor.UI
 
                 var nameLabel = new Label
                 {
-                    name = "name"
+                    name = "name",
+                    enableRichText = false
                 };
 
                 itemContainer.Add(thumbnailImage);
@@ -111,19 +309,19 @@ namespace Libooth.Editor.UI
 
             _itemListView.bindItem = (element, index) =>
             {
-                var item = _filteredItems[index];
-                element.Q<RemoteImage>().Source = item.ThumbnailUrl;
-                element.Q<Label>().text = item.Name;
+                var item = _visibleItems[index];
+
+                element.Q<RemoteImage>("thumbnail").Source = item.ThumbnailUrl;
+                element.Q<Label>("name").text = item.Name;
                 element.tooltip = item.Name;
             };
 
             _itemListView.unbindItem = (element, _) => { element.Q<RemoteImage>("thumbnail").Source = null; };
 
-            _itemListView.itemsSource = _filteredItems;
-            _itemListView.selectionChanged += selection =>
-                SelectItem(selection.OfType<Item>().FirstOrDefault());
-            
-            _titleLabel.enableRichText = false;
+            _itemListView.selectionChanged += selection => { SelectItem(selection.OfType<Item>().FirstOrDefault()); };
+
+            _coverImage.ImageChanged += texture => { _ambientBackground.Source = texture; };
+
             _titleLabel.AddManipulator(new Clickable(() =>
             {
                 if (_selectedItem is { } item)
@@ -132,199 +330,249 @@ namespace Libooth.Editor.UI
                 }
             }));
 
-            _coverImage.ImageChanged += UpdateGlow;
-            
-            _searchField.RegisterValueChangedCallback(_ => UpdateList());
-            _downloadablesTab.RegisterValueChangedCallback(_ => SelectTab(ContentTab.Downloadables));
-            _descriptionTab.RegisterValueChangedCallback(_ => SelectTab(ContentTab.Description));
+            _downloadablesTab.RegisterValueChangedCallback(_ => SelectContentTab(ContentTab.Downloadables));
 
-            SelectTab(selectedTab);
-            UpdateList();
+            _descriptionTab.RegisterValueChangedCallback(_ => SelectContentTab(ContentTab.Description));
+
+            SelectContentTab(_selectedContentTab);
+            OnLoginStateChanged();
+
+            _ = InitializeUsersAsync();
+
+            return;
+
+            async Task InitializeUsersAsync()
+            {
+                try
+                {
+                    if (_userStates == null)
+                    {
+                        await LoadUserStatesAsync();
+                    }
+
+                    if (this == null || _userToolbarMenu?.panel == null)
+                    {
+                        return;
+                    }
+
+                    var selectedUserId = _selectedUserState?.User.Id;
+
+                    var userState = _userStates.FirstOrDefault(userState => userState.User.Id == selectedUserId)
+                                    ?? _userStates.FirstOrDefault();
+
+                    SelectUserState(userState);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogException(exception);
+
+                    EditorUtility.DisplayDialog(
+                        "Loading failed",
+                        "Could not load the saved users. See the Console for details.",
+                        "OK");
+                }
+            }
         }
 
-        public async Task RefreshItemsAsync(BoothClient client)
+        private void OnEnable()
         {
-            if (_itemListView == null)
+            DownloadCache.Local.Changed += OnDownloadCacheChanged;
+            Login.StateChanged += OnLoginStateChanged;
+        }
+
+        private void OnDisable()
+        {
+            DownloadCache.Local.Changed -= OnDownloadCacheChanged;
+            Login.StateChanged -= OnLoginStateChanged;
+
+            if (_selectedUserState is { } selectedUserState)
             {
-                throw new InvalidOperationException("The window UI has not been initialized.");
+                selectedUserState.ItemsChanged -= UpdateItemListView;
+            }
+        }
+
+        private void OnFocus()
+        {
+            OnDownloadCacheChanged();
+        }
+
+        private void OnDownloadCacheChanged()
+        {
+            if (_bodyScrollView is { } bodyScrollView)
+            {
+                bodyScrollView.Query<Box>(className: "downloadable")
+                    .ForEach(downloadableBox =>
+                    {
+                        downloadableBox.EnableInClassList(
+                            "cached",
+                            DownloadCache.Local.IsCached((string)downloadableBox.userData));
+                    });
+            }
+        }
+
+        private void OnLoginStateChanged()
+        {
+            if (_loginButton?.panel == null ||
+                _userToolbarMenu?.panel == null)
+            {
+                return;
             }
 
-            _client = client;
+            var canLogin = !Login.IsInProgress;
 
-            _tokenSource?.Cancel();
+            _loginButton.SetEnabled(canLogin);
+            _userToolbarMenu.SetEnabled(canLogin);
+        }
 
-            using var loading = new CancellationTokenSource();
-            _tokenSource = loading;
+        private async Task OnOpenButtonClickedAsync(Downloadable downloadable)
+        {
+            if (_selectedUserState is not { } selectedUserState ||
+                _selectedItem is not { } selectedItem)
+            {
+                return;
+            }
 
             try
             {
-                _items.Clear();
-                UpdateList();
+                var existingWindow = Resources.FindObjectsOfTypeAll<DownloadableWindow>()
+                    .FirstOrDefault(window => window.Downloadable?.Id == downloadable.Id);
 
-                await RefreshItemsAsync(client.GetItemsAsync, loading.Token);
-                await RefreshItemsAsync(client.GetGiftItemsAsync, loading.Token);
-                await RefreshItemsAsync(client.GetFreeItemsAsync, loading.Token);
-            }
-            catch (OperationCanceledException) when (loading.IsCancellationRequested)
-            {
-                // Cancellation is an expected outcome.
+                if (existingWindow != null)
+                {
+                    existingWindow.Focus();
+                    return;
+                }
+
+                using var httpClient = new HttpClient(new HttpClientHandler
+                {
+                    CookieContainer = selectedUserState.CookieContainer
+                });
+
+                var window = CreateInstance<DownloadableWindow>();
+
+                window.ShowUtility();
+                window.position = new Rect(
+                    position.center.x - 190,
+                    position.center.y - 260,
+                    380,
+                    520);
+
+                window.rootVisualElement.schedule.Execute(() =>
+                {
+                    if (window != null)
+                    {
+                        window.rootVisualElement.Q<Button>("cancel")?.Focus();
+                    }
+                });
+
+                await window.LoadDownloadableAsync(
+                    new BoothClient(httpClient),
+                    downloadable,
+                    selectedItem.ThumbnailUrl);
             }
             catch (Exception exception)
             {
-                if (ReferenceEquals(_tokenSource, loading))
-                {
-                    Debug.LogException(exception);
-                }
+                Debug.LogException(exception);
+
+                EditorUtility.DisplayDialog(
+                    "Open failed",
+                    "Could not open this file. See the Console for details.",
+                    "OK");
             }
-            finally
+        }
+
+        private void UpdateUserToolbarMenu()
+        {
+            var selectedUser = _selectedUserState?.User;
+
+            _userAvatarImage.Source = selectedUser?.IconUrl;
+            _userAvatarImage.style.display = selectedUser?.IconUrl == null
+                ? DisplayStyle.None
+                : DisplayStyle.Flex;
+
+            _userNameLabel.text = selectedUser?.Name ?? "Select user";
+
+            var dropdownMenu = _userToolbarMenu.menu;
+
+            dropdownMenu.MenuItems().Clear();
+
+            if (_userStates != null)
             {
-                if (ReferenceEquals(_tokenSource, loading))
+                foreach (var userState in _userStates)
                 {
-                    _tokenSource = null;
+                    dropdownMenu.AppendAction(
+                        userState.User.Name,
+                        _ => SelectUserState(userState),
+                        _ => ReferenceEquals(_selectedUserState, userState)
+                            ? DropdownMenuAction.Status.Checked
+                            : DropdownMenuAction.Status.Normal);
+                }
+
+                if (_userStates.Count > 0)
+                {
+                    dropdownMenu.AppendSeparator();
                 }
             }
+
+            dropdownMenu.AppendAction(
+                "Add user",
+                action => { _ = OnLoginButtonClickedAsync(); });
+
+            dropdownMenu.AppendAction(
+                "Log out",
+                action => { _ = OnLogoutButtonClickedAsync(); },
+                _ => _selectedUserState == null
+                    ? DropdownMenuAction.Status.Disabled
+                    : DropdownMenuAction.Status.Normal);
         }
 
-        private async Task RefreshItemsAsync(
-            Func<int, CancellationToken, Task<(Item[] Items, bool HasNextPage)>> source,
-            CancellationToken cancellationToken)
+        private void UpdateItemListView()
         {
-            for (var page = 1;; page++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                var result = await source(page, cancellationToken);
-
-                cancellationToken.ThrowIfCancellationRequested();
-
-                var items = _items
-                    .Concat(result.Items)
-                    .GroupBy(item => item.Id)
-                    .Select(group =>
-                    {
-                        var item = group.First();
-
-                        var variations = group
-                            .SelectMany(entry => entry.Variations)
-                            .GroupBy(variation => variation.Id)
-                            .Select(variations => new Variation(
-                                variations.Key,
-                                variations.First().Name,
-                                variations
-                                    .SelectMany(variation => variation.Downloadables)
-                                    .GroupBy(downloadable => downloadable.Id)
-                                    .Select(downloadables => downloadables.First())
-                                    .ToArray()))
-                            .ToArray();
-
-                        return new Item(
-                            item.Id,
-                            item.Name,
-                            item.Description,
-                            item.Url,
-                            item.ThumbnailUrl,
-                            variations);
-                    })
-                    .ToArray();
-
-                _items.Clear();
-                _items.AddRange(items);
-                UpdateList();
-
-                if (!result.HasNextPage)
-                {
-                    break;
-                }
-            }
-        }
-
-        private void SelectTab(ContentTab tab)
-        {
-            selectedTab = tab;
-
-            _downloadablesTab.SetValueWithoutNotify(tab == ContentTab.Downloadables);
-            _descriptionTab.SetValueWithoutNotify(tab == ContentTab.Description);
-
-            UpdateBody();
-        }
-
-        private void SelectItem(Item? item)
-        {
-            _selectedItem = item;
-
-            var display = item == null ? DisplayStyle.None : DisplayStyle.Flex;
-
-            _contentContainer.EnableInClassList("empty", item == null);
-
-            _headerContainer.style.display = display;
-            _tabContainer.style.display = display;
-            _bodyScrollView.style.display = display;
-
-            _coverImage.Source = item?.ThumbnailUrl;
-            _titleLabel.text = item?.Name;
-            _titleLabel.tooltip = item?.Name;
-
-            UpdateBody();
-        }
-
-        private void UpdateList()
-        {
-            var selectedItemId = (_itemListView.selectedItem as Item)?.Id;
+            var selectedItemId = _selectedItem?.Id;
             var searchQuery = _searchField.value.Trim();
+            var items = _selectedUserState?.Items ?? Array.Empty<Item>();
 
             _itemListView.SetSelectionWithoutNotify(Array.Empty<int>());
-            _filteredItems.Clear();
-            _filteredItems.AddRange(_items.Where(item =>
+
+            _visibleItems.Clear();
+            _visibleItems.AddRange(items.Where(item =>
                 item.Name.IndexOf(searchQuery, StringComparison.OrdinalIgnoreCase) >= 0));
 
-            _itemListView.Rebuild();
+            _itemListView.RefreshItems();
 
-            var index = _filteredItems.FindIndex(item => item.Id == selectedItemId);
+            var selectedItemIndex = _visibleItems.FindIndex(item =>
+                item.Id == selectedItemId);
 
-            if (index >= 0)
+            if (selectedItemIndex >= 0)
             {
-                _itemListView.SetSelectionWithoutNotify(new[] { index });
-                SelectItem(_filteredItems[index]);
+                _itemListView.SetSelectionWithoutNotify(new[] { selectedItemIndex });
             }
-            else
-            {
-                SelectItem(null);
-            }
-        }
 
-        private void UpdateCacheState()
-        {
-            if (_bodyScrollView != null)
+            var selectedItem = selectedItemIndex >= 0
+                ? _visibleItems[selectedItemIndex]
+                : null;
+
+            if (!ReferenceEquals(_selectedItem, selectedItem))
             {
-                _bodyScrollView.Query<Box>(className: "downloadable")
-                    .ForEach(card =>
-                        card.EnableInClassList(
-                            "cached",
-                            DownloadCache.Local.IsCached((string)card.userData)));
-                return;
+                SelectItem(selectedItem);
             }
         }
 
-        private void UpdateBody()
+        private void UpdateBodyScrollView()
         {
             _bodyScrollView.Clear();
             _bodyScrollView.scrollOffset = Vector2.zero;
 
-            var item = _selectedItem;
-            if (item == null)
+            var selectedItem = _selectedItem;
+            if (selectedItem == null)
             {
                 return;
             }
 
-            var tabContent = new VisualElement();
-            tabContent.AddToClassList("tab-content");
-            _bodyScrollView.Add(tabContent);
-
-            switch (selectedTab)
+            switch (_selectedContentTab)
             {
                 case ContentTab.Downloadables:
-                {
-                    foreach (var variation in item.Variations)
+                    foreach (var variation in selectedItem.Variations)
                     {
                         if (variation.Downloadables.Count == 0)
                         {
@@ -333,34 +581,40 @@ namespace Libooth.Editor.UI
 
                         var variationFoldout = new Foldout
                         {
-                            text = string.IsNullOrWhiteSpace(variation.Name) ? "Downloadables" : variation.Name,
+                            text = string.IsNullOrWhiteSpace(variation.Name)
+                                ? "Downloadable"
+                                : variation.Name,
                             value = true
                         };
                         variationFoldout.AddToClassList("variation");
 
                         foreach (var downloadable in variation.Downloadables)
                         {
-                            var downloadableCard = new Box
+                            var downloadableBox = new Box
                             {
                                 userData = downloadable.Id
                             };
-                            downloadableCard.AddToClassList("downloadable");
+                            downloadableBox.AddToClassList("downloadable");
+                            downloadableBox.EnableInClassList(
+                                "cached",
+                                DownloadCache.Local.IsCached(downloadable.Id));
 
-                            var nameLabel = new Label(downloadable.Name);
+                            var nameLabel = new Label(downloadable.Name)
+                            {
+                                enableRichText = false
+                            };
                             nameLabel.AddToClassList("downloadable-name");
-                            downloadableCard.Add(nameLabel);
 
-                            var cachedImage = new Image
+                            var cachedIconImage = new Image
                             {
                                 image = cachedIcon,
                                 tooltip = "Downloaded",
                                 scaleMode = ScaleMode.ScaleToFit,
                                 pickingMode = PickingMode.Ignore
                             };
-                            cachedImage.AddToClassList("downloadable-cached-icon");
-                            downloadableCard.Add(cachedImage);
+                            cachedIconImage.AddToClassList("downloadable-cached-icon");
 
-                            var clear = new Button(() =>
+                            var clearButton = new Button(() =>
                             {
                                 try
                                 {
@@ -379,255 +633,264 @@ namespace Libooth.Editor.UI
                             {
                                 text = "Clear cache"
                             };
-                            clear.AddToClassList("clear-cache-button");
-                            downloadableCard.Add(clear);
+                            clearButton.AddToClassList("clear-cache-button");
 
-                            var client = _client;
-                            if (client != null)
+                            var openButton = new IconButton(() => { _ = OnOpenButtonClickedAsync(downloadable); })
                             {
-                                var open = new IconButton(async () =>
-                                {
-                                    var window = CreateInstance<DownloadableWindow>();
+                                icon = IconButton.Icon.PackageOpen,
+                                text = "Open"
+                            };
+                            openButton.AddToClassList("open-button");
 
-                                    window.ShowUtility();
-                                    window.position = new Rect(
-                                        position.center.x - 190,
-                                        position.center.y - 260,
-                                        380,
-                                        520);
-                                    
-                                    window.Focus();
-
-                                    window.rootVisualElement.schedule.Execute(() =>
-                                    {
-                                        window.rootVisualElement.Q<Button>("cancel").Focus();
-                                    });
-
-                                    await window.LoadDownloadableAsync(
-                                        client,
-                                        downloadable,
-                                        item.ThumbnailUrl);
-                                })
-                                {
-                                    text = "Open",
-                                    icon = Icon.PackageOpen
-                                };
-                                open.AddToClassList("open-button");
-
-                                downloadableCard.Add(open);
-                            }
-
-                            variationFoldout.Add(downloadableCard);
+                            downloadableBox.Add(nameLabel);
+                            downloadableBox.Add(cachedIconImage);
+                            downloadableBox.Add(clearButton);
+                            downloadableBox.Add(openButton);
+                            
+                            variationFoldout.Add(downloadableBox);
                         }
-
-                        tabContent.Add(variationFoldout);
+                        
+                        _bodyScrollView.Add(variationFoldout);
                     }
 
-                    if (tabContent.childCount == 0)
+                    if (_bodyScrollView.contentContainer.childCount == 0)
                     {
-                        tabContent.Add(new Label("No downloadable files were found."));
+                        _bodyScrollView.Add(new Label(
+                            "No downloadable files were found."));
                     }
 
                     break;
-                }
 
                 case ContentTab.Description:
-                {
-                    var descriptionLabel = new Label(item.Description)
+                    var descriptionLabel = new Label(selectedItem.Description)
                     {
-                        selection =
-                        {
-                            isSelectable = true
-                        }
+                        selection = { isSelectable = true }
                     };
-
                     descriptionLabel.AddToClassList("description");
-                    tabContent.Add(descriptionLabel);
+
+                    _bodyScrollView.Add(descriptionLabel);
                     break;
-                }
+
                 default:
-                    throw new InvalidEnumArgumentException();
+                    throw new InvalidOperationException(
+                        $"Unknown content tab {_selectedContentTab}");
             }
-
-            UpdateCacheState();
         }
 
-        private void UpdateGlow(Texture2D? source)
+        private void SelectUserState(UserState? userState)
         {
-            _glowContainer.style.backgroundImage = StyleKeyword.None;
-
-            if (_glowTexture != null)
+            if (_selectedUserState is { } previousUserState)
             {
-                DestroyImmediate(_glowTexture);
-                _glowTexture = null;
+                previousUserState.ItemsChanged -= UpdateItemListView;
+
+                if (!ReferenceEquals(previousUserState, userState))
+                {
+                    previousUserState.CancelItemLoadingTask();
+                }
             }
 
-            if (source == null)
+            _selectedUserState = userState;
+
+            if (userState != null)
             {
-                return;
+                userState.ItemsChanged += UpdateItemListView;
             }
 
-            _glowTexture = CreateGlow(source);
-            _glowContainer.style.backgroundImage = new StyleBackground(_glowTexture);
+            _itemListView.SetSelectionWithoutNotify(Array.Empty<int>());
+            SelectItem(null);
+
+            UpdateUserToolbarMenu();
+            UpdateItemListView();
+
+            _loginContainer.style.display =
+                _userStates != null && userState == null
+                    ? DisplayStyle.Flex
+                    : DisplayStyle.None;
+
+            _layoutContainer.style.display =
+                userState != null
+                    ? DisplayStyle.Flex
+                    : DisplayStyle.None;
+
+            if (userState != null)
+            {
+                _ = userState.GetOrStartItemLoadingTask();
+            }
         }
 
-        private void OnEnable()
+        private void SelectItem(Item? item)
         {
-            DownloadCache.Local.Changed += UpdateCacheState;
+            _selectedItem = item;
+
+            _contentContainer.EnableInClassList("empty", item == null);
+
+            _coverImage.Source = item?.ThumbnailUrl;
+            _titleLabel.text = item?.Name ?? "";
+            _titleLabel.tooltip = item?.Url.AbsoluteUri ?? "";
+
+            UpdateBodyScrollView();
         }
 
-        public void OnFocus()
+        private void SelectContentTab(ContentTab contentTab)
         {
-            UpdateCacheState();
-        }
+            _selectedContentTab = contentTab;
 
-        private void OnDisable()
-        {
-            DownloadCache.Local.Changed -= UpdateCacheState;
-            _tokenSource?.Cancel();
-        }
+            _downloadablesTab.SetValueWithoutNotify(
+                contentTab == ContentTab.Downloadables);
 
-        private static Color ExtractAccentColor(Color32[] pixels)
-        {
-            var counts = new int[512];
-            var sums = new Vector3[512];
+            _descriptionTab.SetValueWithoutNotify(
+                contentTab == ContentTab.Description);
 
-            foreach (var pixel in pixels)
-            {
-                if (pixel.a < 128)
-                {
-                    continue;
-                }
-
-                var index =
-                    ((pixel.r >> 5) << 6) |
-                    ((pixel.g >> 5) << 3) |
-                    (pixel.b >> 5);
-
-                counts[index]++;
-                sums[index] += new Vector3(pixel.r, pixel.g, pixel.b);
-            }
-
-            var dominantIndex = 0;
-
-            for (var i = 0; i < counts.Length; i++)
-            {
-                if (counts[i] > counts[dominantIndex])
-                {
-                    dominantIndex = i;
-                }
-            }
-
-            var dominantCount = counts[dominantIndex];
-            if (dominantCount == 0)
-            {
-                return Color.clear;
-            }
-
-            var accentIndex = dominantIndex;
-            var bestScore = 0f;
-
-            for (var i = 0; i < counts.Length; i++)
-            {
-                if (counts[i] == 0 || counts[i] < dominantCount * 0.02f)
-                {
-                    continue;
-                }
-
-                var average = sums[i] / counts[i] / 255f;
-                var color = new Color(average.x, average.y, average.z);
-
-                Color.RGBToHSV(color, out _, out var saturation, out var value);
-
-                if (value < 0.15f)
-                {
-                    continue;
-                }
-
-                var population = counts[i] / (float)dominantCount;
-                var score = saturation * Mathf.Sqrt(population);
-
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    accentIndex = i;
-                }
-            }
-
-            var accent = sums[accentIndex] / counts[accentIndex] / 255f;
-            return new Color(accent.x, accent.y, accent.z);
-        }
-
-        private static Texture2D CreateGlow(Texture2D source)
-        {
-            const int sampleSize = 32;
-
-            var target = RenderTexture.GetTemporary(
-                sampleSize, sampleSize, 0, RenderTextureFormat.ARGB32);
-
-            var previous = RenderTexture.active;
-            Texture2D? sample = null;
-            Color accentColor;
-
-            try
-            {
-                sample = new Texture2D(
-                    sampleSize, sampleSize, TextureFormat.RGBA32, false);
-
-                Graphics.Blit(source, target);
-                RenderTexture.active = target;
-
-                sample.ReadPixels(
-                    new Rect(0, 0, sampleSize, sampleSize), 0, 0, false);
-
-                accentColor = ExtractAccentColor(sample.GetPixels32());
-            }
-            finally
-            {
-                RenderTexture.active = previous;
-                RenderTexture.ReleaseTemporary(target);
-
-                if (sample != null)
-                {
-                    DestroyImmediate(sample);
-                }
-            }
-
-            const int size = 32;
-            var pixels = new Color[size * size];
-
-            for (var y = 0; y < size; y++)
-            {
-                for (var x = 0; x < size; x++)
-                {
-                    var horizontal = x / (float)(size - 1);
-                    var vertical = y / (float)(size - 1);
-
-                    var pixel = accentColor;
-                    pixel.a *= 0.32f * (1f - horizontal) * vertical;
-
-                    pixels[y * size + x] = pixel;
-                }
-            }
-
-            var texture = new Texture2D(
-                size, size, TextureFormat.RGBA32, false)
-            {
-                hideFlags = HideFlags.HideAndDontSave,
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Bilinear
-            };
-
-            texture.SetPixels(pixels);
-            texture.Apply(false, true);
-
-            return texture;
+            UpdateBodyScrollView();
         }
 
         private enum ContentTab
         {
             Downloadables,
             Description,
+        }
+
+        private sealed class UserState
+        {
+            public User User;
+            public Item[] Items { get; private set; } = Array.Empty<Item>();
+            public CookieContainer CookieContainer { get; }
+
+            public event Action? ItemsChanged;
+
+            private Task? _loadingTask;
+            private int _loadingVersion;
+            
+            private CancellationTokenSource? _cancellationTokenSource;
+
+            public UserState(User user, CookieContainer cookieContainer)
+            {
+                User = user;
+                CookieContainer = cookieContainer;
+            }
+
+            public Task GetOrStartItemLoadingTask()
+            {
+                if (_loadingTask is { IsCompleted: false } loadingTask)
+                {
+                    return _cancellationTokenSource?.IsCancellationRequested == true
+                        ? RestartAsync(loadingTask, _loadingVersion)
+                        : loadingTask;
+                }
+
+                _loadingTask = LoadItemsAsync();
+                return _loadingTask;
+
+                async Task RestartAsync(Task previousTask, int version)
+                {
+                    await previousTask;
+
+                    if (version != _loadingVersion)
+                    {
+                        return;
+                    }
+
+                    await GetOrStartItemLoadingTask();
+                }
+            }
+
+            public void CancelItemLoadingTask()
+            {
+                _loadingVersion++;
+                _cancellationTokenSource?.Cancel();
+            }
+
+            private async Task LoadItemsAsync()
+            {
+                using var cancellationTokenSource = new CancellationTokenSource();
+                _cancellationTokenSource = cancellationTokenSource;
+
+                var cancellationToken = cancellationTokenSource.Token;
+                var items = Array.Empty<Item>();
+
+                try
+                {
+                    using var httpClient = new HttpClient(new HttpClientHandler
+                    {
+                        CookieContainer = CookieContainer
+                    });
+
+                    var client = new BoothClient(httpClient);
+
+                    var itemSources = new Func<
+                        int,
+                        CancellationToken,
+                        Task<(Item[] Items, bool HasNextPage)>>[]
+                    {
+                        client.GetItemsAsync,
+                        client.GetGiftItemsAsync,
+                        client.GetFreeItemsAsync
+                    };
+
+                    foreach (var itemSource in itemSources)
+                    {
+                        for (var page = 1;; page++)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+
+                            var result = await itemSource(page, cancellationToken);
+
+                            cancellationToken.ThrowIfCancellationRequested();
+
+                            items = items
+                                .Concat(result.Items)
+                                .GroupBy(item => item.Id)
+                                .Select(group =>
+                                {
+                                    var item = group.First();
+
+                                    var variation = group
+                                        .SelectMany(entry => entry.Variations)
+                                        .GroupBy(variation => variation.Id)
+                                        .Select(variations => new Variation(
+                                            variations.Key,
+                                            variations.First().Name,
+                                            variations
+                                                .SelectMany(variation => variation.Downloadables)
+                                                .GroupBy(downloadable => downloadable.Id)
+                                                .Select(downloadables => downloadables.First())
+                                                .ToArray()))
+                                        .ToArray();
+
+                                    return new Item(
+                                        item.Id,
+                                        item.Name,
+                                        item.Description,
+                                        item.Url,
+                                        item.ThumbnailUrl,
+                                        variation);
+                                })
+                                .ToArray();
+
+                            Items = items;
+                            ItemsChanged?.Invoke();
+
+                            if (!result.HasNextPage)
+                            {
+                                break;
+                            }
+                        }
+                    }
+                }
+                catch (OperationCanceledException)
+                    when (cancellationToken.IsCancellationRequested)
+                {
+                    // Cancellation is an expected outcome.
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogException(exception);
+                }
+                finally
+                {
+                    _cancellationTokenSource = null;
+                }
+            }
         }
     }
 }

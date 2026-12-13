@@ -32,6 +32,20 @@ namespace Libooth.Editor
             return File.Exists(GetPath(downloadableId));
         }
 
+        public FileInfo GetCacheOrThrow(Downloadable downloadable)
+        {
+            var path = GetPath(downloadable.Id);
+
+            if (!File.Exists(path))
+            {
+                throw new FileNotFoundException(
+                    "The cached download was not found.",
+                    path);
+            }
+
+            return new FileInfo(path);
+        }
+
         public async Task<FileInfo> GetCacheOrDownloadAsync(
             BoothClient client,
             Downloadable downloadable,

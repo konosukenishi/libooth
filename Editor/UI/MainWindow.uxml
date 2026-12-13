@@ -2,21 +2,31 @@
          xmlns:uie="UnityEditor.UIElements"
          xmlns:libooth="Libooth.Editor.UI">
     <ui:Style src="MainWindow.uss" />
+    <ui:VisualElement name="login">
+        <ui:Label name="login-placeholder"
+                  text="Log in to browse your BOOTH library." />
+        <libooth:IconButton name="login-button" icon="LogIn" text="Log in to BOOTH" />
+    </ui:VisualElement>
     <ui:TwoPaneSplitView name="layout"
                          fixed-pane-initial-dimension="260"
                          view-data-key="layout">
         <ui:VisualElement name="sidebar">
+            <uie:ToolbarMenu name="user">
+                <libooth:RemoteImage name="user-avatar" />
+                <ui:Label name="user-name" enable-rich-text="false"/>
+            </uie:ToolbarMenu>
             <uie:ToolbarSearchField name="search" />
             <ui:ListView name="items"
                          fixed-item-height="56" />
         </ui:VisualElement>
         <ui:VisualElement name="content">
-            <ui:Label name="placeholder" text="No item selected." />
+            <ui:Label name="content-placeholder"
+                      text="No item selected."/>
             <ui:VisualElement name="header">
-                <ui:VisualElement name="glow" picking-mode="Ignore" />
+                <libooth:AmbientBackground name="glow" picking-mode="Ignore" />
                 <libooth:RemoteImage name="cover" />
                 <ui:VisualElement name="heading">
-                    <ui:Label name="title" text="Select an item from the sidebar." />
+                    <ui:Label name="title" enable-rich-text="false"/>
                 </ui:VisualElement>
             </ui:VisualElement>
             <uie:Toolbar name="tabs">

@@ -20,7 +20,7 @@
         </ui:VisualElement>
         <ui:VisualElement class="footer-actions">
             <ui:Button name="cancel" text="Cancel" />
-            <libooth:IconButton name="import" text="Import" icon="PackagePlus" />
+            <libooth:IconButton name="import" icon="PackagePlus" text="Import" />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

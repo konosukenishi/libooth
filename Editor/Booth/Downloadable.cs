@@ -4,17 +4,13 @@ using System;
 
 namespace Libooth.Editor.Booth
 {
-    public sealed record Downloadable
+    public sealed record Downloadable(
+        string Id,
+        string Name,
+        Uri DownloadUrl)
     {
-        public string Id { get; }
-        public string Name { get; }
-        public Uri DownloadUrl { get; }
-
-        public Downloadable(string id, string name, Uri downloadUrl)
-        {
-            Id = id;
-            Name = name;
-            DownloadUrl = downloadUrl;
-        }
+        public string Id { get; } = Id;
+        public string Name { get; } = Name;
+        public Uri DownloadUrl { get; } = DownloadUrl;
     }
 }

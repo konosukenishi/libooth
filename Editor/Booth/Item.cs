@@ -5,29 +5,19 @@ using System.Collections.Generic;
 
 namespace Libooth.Editor.Booth
 {
-    public sealed record Item
+    public sealed record Item(
+        string Id,
+        string Name,
+        string Description,
+        Uri Url,
+        Uri ThumbnailUrl,
+        IReadOnlyList<Variation> Variations)
     {
-        public string Id { get; }
-        public string Name { get; }
-        public string Description { get; }
-        public Uri Url { get; }
-        public Uri ThumbnailUrl { get; }
-        public IReadOnlyList<Variation> Variations { get; }
-
-        public Item(
-            string id,
-            string name,
-            string description,
-            Uri url,
-            Uri thumbnailUrl,
-            IReadOnlyList<Variation> variations)
-        {
-            Id = id;
-            Name = name;
-            Description = description;
-            Url = url;
-            ThumbnailUrl = thumbnailUrl;
-            Variations = variations;
-        }
+        public string Id { get; } = Id;
+        public string Name { get; } = Name;
+        public string Description { get; } = Description;
+        public Uri Url { get; } = Url;
+        public Uri ThumbnailUrl { get; } = ThumbnailUrl;
+        public IReadOnlyList<Variation> Variations { get; } = Variations;
     }
 }

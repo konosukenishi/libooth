@@ -2,6 +2,12 @@
 
 #include <stdint.h>
 
+#if defined(_WIN32) && defined(LIBOOTH_BUILDING_DLL)
+#define LIBOOTH_API __declspec(dllexport)
+#else
+#define LIBOOTH_API
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -41,7 +47,7 @@ typedef void (*LoginCallback)(
  * @note The buffer must not be null.
  * @note The buffer capacity must be at least LIBOOTH_SECRET_KEY_SIZE.
  */
-int32_t get_secret_key(
+LIBOOTH_API int32_t get_secret_key(
     uint8_t* buffer,
     int32_t buffer_size
 );
@@ -55,7 +61,7 @@ int32_t get_secret_key(
  * @note An accepted operation invokes the callback exactly once.
  * @note A rejected operation does not invoke the callback.
  */
-int32_t open_login_window(LoginCallback callback);
+LIBOOTH_API int32_t open_login_window(LoginCallback callback);
 
 #ifdef __cplusplus
 }

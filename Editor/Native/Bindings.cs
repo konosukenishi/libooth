@@ -1,6 +1,6 @@
 #nullable enable
 
-#if UNITY_EDITOR_OSX
+#if UNITY_EDITOR_WIN || UNITY_EDITOR_OSX
 using System;
 using System.Runtime.InteropServices;
 

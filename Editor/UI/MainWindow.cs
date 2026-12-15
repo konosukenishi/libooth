@@ -520,6 +520,7 @@ namespace Libooth.Editor.UI
                 {
                     if (_selectedUserState is { } userState)
                     {
+                        _searchField.value = "";
                         _ = userState.ReloadItemsAsync();
                     }
                 },
@@ -809,10 +810,27 @@ namespace Libooth.Editor.UI
                 }
             }
 
-            public Task ReloadItemsAsync()
+            public async Task ReloadItemsAsync()
             {
                 CancelItemLoadingTask();
-                return GetOrStartItemLoadingTask();
+                var version = _loadingVersion;
+                var previousTask = _loadingTask;
+
+                Items = Array.Empty<Item>();
+                ItemsChanged?.Invoke();
+
+                if (previousTask != null)
+                {
+                    await previousTask;
+                }
+
+                // A newer reload or account switch supersedes this request.
+                if (version != _loadingVersion)
+                {
+                    return;
+                }
+
+                await GetOrStartItemLoadingTask();
             }
 
             public void CancelItemLoadingTask()

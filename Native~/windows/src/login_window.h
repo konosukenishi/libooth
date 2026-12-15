@@ -3,6 +3,11 @@
 #include "../../abi.h"
 
 #include <windows.h>
+#include <ole2.h>
+#include <WebView2.h>
+#include <wrl.h>
+
+#include <cstdint>
 
 class LoginWindow final {
 public:
@@ -28,6 +33,29 @@ private:
         LPARAM l_param
     );
 
+    HRESULT initialize_webview();
+
+    HRESULT on_environment_created(
+        HRESULT result,
+        ICoreWebView2Environment *environment
+    );
+
+    HRESULT on_controller_created(
+        HRESULT result,
+        ICoreWebView2Controller *controller
+    );
+
+    HRESULT resize_webview();
+
+    HRESULT fail_webview();
+
     HWND window_ = nullptr;
     LoginCallback completion_ = nullptr;
+
+    Microsoft::WRL::ComPtr<ICoreWebView2Controller> controller_;
+    Microsoft::WRL::ComPtr<ICoreWebView2> webview_;
+
+    uint64_t generation_ = 0;
+    bool com_initialized_ = false;
+    int32_t close_result_ = LIBOOTH_CANCELLED;
 };

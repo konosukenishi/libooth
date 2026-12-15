@@ -1,10 +1,19 @@
 #include "login_window.h"
 
+#include <shlobj.h>
+
+#include <string>
 #include <utility>
 
 namespace {
+    using Microsoft::WRL::Callback;
+    using Microsoft::WRL::ComPtr;
+
     constexpr wchar_t class_name[] = L"LiboothLoginWindow";
     constexpr wchar_t window_title[] = L"Log in to BOOTH";
+    constexpr wchar_t login_url[] = L"https://booth.pm/users/sign_in";
+
+    constexpr UINT webview_error_message = WM_APP + 1;
 }
 
 bool LoginWindow::show(LoginCallback callback) {
@@ -55,11 +64,145 @@ bool LoginWindow::show(LoginCallback callback) {
         return false;
     }
 
+    const HRESULT com_result = CoInitializeEx(
+        nullptr,
+        COINIT_APARTMENTTHREADED
+    );
+
+    if (FAILED(com_result)) {
+        DestroyWindow(window);
+        UnregisterClassW(class_name, instance);
+        return false;
+    }
+
+    com_initialized_ = true;
+    close_result_ = LIBOOTH_CANCELLED;
+    ++generation_;
+
+    const HRESULT result = initialize_webview();
+
+    if (FAILED(result)) {
+        DestroyWindow(window);
+        UnregisterClassW(class_name, instance);
+        return false;
+    }
+
     completion_ = callback;
 
     ShowWindow(window, SW_SHOW);
 
     return true;
+}
+
+HRESULT LoginWindow::initialize_webview() {
+    PWSTR local_app_data = nullptr;
+
+    const HRESULT result = SHGetKnownFolderPath(
+        FOLDERID_LocalAppData,
+        KF_FLAG_DEFAULT,
+        nullptr,
+        &local_app_data
+    );
+
+    if (FAILED(result)) {
+        return result;
+    }
+
+    const std::wstring data_directory = std::wstring(local_app_data) + L"\\Libooth\\WebView2";
+
+    CoTaskMemFree(local_app_data);
+
+    const uint64_t generation = generation_;
+
+    const auto handler = Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
+        [this, generation](HRESULT status, ICoreWebView2Environment* environment) -> HRESULT {
+            if (generation != generation_) {
+                return S_OK;
+            }
+
+            return on_environment_created(status, environment);
+        }
+    );
+
+    return CreateCoreWebView2EnvironmentWithOptions(
+        nullptr, data_directory.c_str(), nullptr, handler.Get()
+    );
+}
+
+HRESULT LoginWindow::on_environment_created(
+    HRESULT result,
+    ICoreWebView2Environment* environment
+) {
+    if (FAILED(result) || !environment) {
+        return fail_webview();
+    }
+
+    ComPtr<ICoreWebView2Environment10> environment10;
+    ComPtr<ICoreWebView2ControllerOptions> options;
+    if (FAILED(environment->QueryInterface(IID_PPV_ARGS(&environment10))) ||
+        FAILED(environment10->CreateCoreWebView2ControllerOptions(&options)) ||
+        FAILED(options->put_IsInPrivateModeEnabled(TRUE))) {
+        return fail_webview();
+    }
+
+    const uint64_t generation = generation_;
+    const auto handler = Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
+        [this, generation](HRESULT status, ICoreWebView2Controller* controller) -> HRESULT {
+            // The window may have been closed and reopened during initialization.
+            if (generation != generation_) {
+                if (controller) {
+                    controller->Close();
+                }
+                return S_OK;
+            }
+
+            return on_controller_created(status, controller);
+        }
+    );
+
+    const HRESULT status = environment10->CreateCoreWebView2ControllerWithOptions(
+        window_, options.Get(), handler.Get()
+    );
+    return FAILED(status) ? fail_webview() : S_OK;
+}
+
+HRESULT LoginWindow::on_controller_created(
+    HRESULT result,
+    ICoreWebView2Controller* controller
+) {
+    if (FAILED(result) || !controller) {
+        return fail_webview();
+    }
+
+    controller_ = controller;
+    if (FAILED(controller_->get_CoreWebView2(&webview_)) ||
+        FAILED(resize_webview()) ||
+        FAILED(controller_->put_IsVisible(TRUE))) {
+        return fail_webview();
+    }
+
+    return FAILED(webview_->Navigate(login_url)) ? fail_webview() : S_OK;
+}
+
+HRESULT LoginWindow::resize_webview() {
+    if (!controller_) {
+        return S_OK;
+    }
+
+    RECT bounds{};
+    if (!GetClientRect(window_, &bounds)) {
+        return HRESULT_FROM_WIN32(GetLastError());
+    }
+
+    return controller_->put_Bounds(bounds);
+}
+
+HRESULT LoginWindow::fail_webview() {
+    // Defer teardown until the WebView2 callback has returned.
+    if (!PostMessageW(window_, webview_error_message, generation_, 0)) {
+        return HRESULT_FROM_WIN32(GetLastError());
+    }
+    return S_OK;
 }
 
 LRESULT CALLBACK LoginWindow::window_proc(
@@ -110,25 +253,24 @@ LRESULT LoginWindow::handle_message(
     LPARAM l_param
 ) {
     switch (message) {
-        case WM_CREATE: {
-            CreateWindowExW(
-                0,
-                L"STATIC",
-                L"shhh... let's not leak our hard work",
-                WS_CHILD | WS_VISIBLE | SS_CENTER | SS_CENTERIMAGE,
-                0,
-                0,
-                480,
-                720,
-                window_,
-                nullptr,
-                nullptr,
-                nullptr
-            );
-
+        case WM_SIZE:
+            if (FAILED(resize_webview())) {
+                fail_webview();
+            }
             return 0;
-        }
 
+        case WM_MOVE:
+            if (controller_) {
+                controller_->NotifyParentWindowPositionChanged();
+            }
+            return 0;
+
+        case webview_error_message:
+            if (w_param != generation_) {
+                return 0;
+            }
+            close_result_ = LIBOOTH_ERROR;
+            [[fallthrough]];
         case WM_CLOSE: {
             const auto instance = reinterpret_cast<HINSTANCE>(
                 GetWindowLongPtrW(window_, GWLP_HINSTANCE)
@@ -141,6 +283,19 @@ LRESULT LoginWindow::handle_message(
             return 0;
         }
 
+        case WM_DESTROY:
+            ++generation_;
+            if (controller_) {
+                controller_->Close();
+            }
+            webview_.Reset();
+            controller_.Reset();
+            if (com_initialized_) {
+                com_initialized_ = false;
+                CoUninitialize();
+            }
+            return 0;
+
         case WM_NCDESTROY: {
             const HWND window = std::exchange(window_, nullptr);
             const LoginCallback callback =
@@ -149,10 +304,10 @@ LRESULT LoginWindow::handle_message(
             SetWindowLongPtrW(window, GWLP_USERDATA, 0);
 
             const LRESULT result =
-                    DefWindowProc(window, message, w_param, l_param);
+                    DefWindowProcW(window, message, w_param, l_param);
 
             if (callback != nullptr) {
-                callback(LIBOOTH_CANCELLED, 0, nullptr, nullptr);
+                callback(close_result_, 0, nullptr, nullptr);
             }
 
             return result;

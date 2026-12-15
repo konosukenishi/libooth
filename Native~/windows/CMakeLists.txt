@@ -20,6 +20,7 @@ add_library(WebView2::Loader STATIC IMPORTED)
 set_target_properties(WebView2::Loader PROPERTIES
         IMPORTED_LOCATION "${webview2_SOURCE_DIR}/build/native/x64/WebView2LoaderStatic.lib"
         INTERFACE_INCLUDE_DIRECTORIES "${webview2_SOURCE_DIR}/build/native/include"
+        INTERFACE_LINK_LIBRARIES "shlwapi;version"
 )
 
 add_library(LiboothNative SHARED
@@ -42,5 +43,7 @@ target_link_libraries(LiboothNative PRIVATE
         bcrypt
         advapi32
         user32
+        ole32
+        shell32
         WebView2::Loader
 )

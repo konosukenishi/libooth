@@ -1,6 +1,27 @@
 cmake_minimum_required(VERSION 4.2)
 project(LiboothNative LANGUAGES CXX)
 
+include(FetchContent)
+
+set(WEBVIEW2_VERSION "1.0.3537.50")
+
+FetchContent_Declare(
+        webview2
+        URL "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/${WEBVIEW2_VERSION}/microsoft.web.webview2.${WEBVIEW2_VERSION}.nupkg"
+        URL_HASH
+        SHA256=5ea526bbd728adda0da4d31219267e96460494a427e4894c4e09d9f320f4b9aa
+        DOWNLOAD_NAME webview2.zip
+)
+
+FetchContent_MakeAvailable(webview2)
+
+add_library(WebView2::Loader STATIC IMPORTED)
+
+set_target_properties(WebView2::Loader PROPERTIES
+        IMPORTED_LOCATION "${webview2_SOURCE_DIR}/build/native/x64/WebView2LoaderStatic.lib"
+        INTERFACE_INCLUDE_DIRECTORIES "${webview2_SOURCE_DIR}/build/native/include"
+)
+
 add_library(LiboothNative SHARED
         src/login_window_api.cpp
         src/login_window.cpp
@@ -21,4 +42,5 @@ target_link_libraries(LiboothNative PRIVATE
         bcrypt
         advapi32
         user32
+        WebView2::Loader
 )

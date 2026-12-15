@@ -181,7 +181,36 @@ HRESULT LoginWindow::on_controller_created(
         return fail_webview();
     }
 
+    const auto handler = Callback<ICoreWebView2NavigationCompletedEventHandler>(
+        this, &LoginWindow::on_navigation_completed
+    );
+    if (!handler || FAILED(webview_->add_NavigationCompleted(
+        handler.Get(), &navigation_completed_token_
+    ))) {
+        return fail_webview();
+    }
+
     return FAILED(webview_->Navigate(login_url)) ? fail_webview() : S_OK;
+}
+
+HRESULT LoginWindow::on_navigation_completed(
+    ICoreWebView2* sender,
+    ICoreWebView2NavigationCompletedEventArgs* args
+) {
+    if (sender != webview_.Get()) {
+        return S_OK;
+    }
+
+    BOOL success = FALSE;
+    const HRESULT result = args->get_IsSuccess(&success);
+    if (FAILED(result)) {
+        return result;
+    }
+
+    OutputDebugStringW(success
+        ? L"[Libooth] Navigation completed.\n"
+        : L"[Libooth] Navigation failed.\n");
+    return S_OK;
 }
 
 HRESULT LoginWindow::resize_webview() {
@@ -285,6 +314,10 @@ LRESULT LoginWindow::handle_message(
 
         case WM_DESTROY:
             ++generation_;
+            if (webview_) {
+                webview_->remove_NavigationCompleted(navigation_completed_token_);
+                navigation_completed_token_ = {};
+            }
             if (controller_) {
                 controller_->Close();
             }

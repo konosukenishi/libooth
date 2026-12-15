@@ -14,6 +14,7 @@ namespace {
     constexpr wchar_t login_url[] = L"https://booth.pm/users/sign_in";
 
     constexpr UINT webview_error_message = WM_APP + 1;
+    constexpr UINT navigation_changed = WM_APP + 3;
 }
 
 bool LoginWindow::show(LoginCallback callback) {
@@ -45,10 +46,10 @@ bool LoginWindow::show(LoginCallback callback) {
     }
 
     HWND window = CreateWindowExW(
-        0,
+        WS_EX_DLGMODALFRAME,
         class_name,
         window_title,
-        WS_OVERLAPPEDWINDOW,
+        WS_CAPTION | WS_SYSMENU | WS_THICKFRAME,
         CW_USEDEFAULT,
         CW_USEDEFAULT,
         480,
@@ -160,6 +161,8 @@ HRESULT LoginWindow::on_environment_created(
         }
     );
 
+    environment_ = environment10;
+    options_ = options;
     const HRESULT status = environment10->CreateCoreWebView2ControllerWithOptions(
         window_, options.Get(), handler.Get()
     );
@@ -178,6 +181,22 @@ HRESULT LoginWindow::on_controller_created(
     if (FAILED(controller_->get_CoreWebView2(&webview_)) ||
         FAILED(resize_webview()) ||
         FAILED(controller_->put_IsVisible(TRUE))) {
+        return fail_webview();
+    }
+
+    const auto starting = Callback<ICoreWebView2NavigationStartingEventHandler>(
+        [this](ICoreWebView2* sender, ICoreWebView2NavigationStartingEventArgs* args) -> HRESULT {
+            if (sender == webview_.Get()) {
+                checking_ = false;
+                args->get_NavigationId(&navigation_id_);
+                PostMessageW(window_, navigation_changed, generation_, 0);
+            }
+            return S_OK;
+        }
+    );
+    if (!starting || FAILED(webview_->add_NavigationStarting(
+        starting.Get(), &navigation_starting_token_
+    ))) {
         return fail_webview();
     }
 
@@ -207,9 +226,10 @@ HRESULT LoginWindow::on_navigation_completed(
         return result;
     }
 
-    OutputDebugStringW(success
-        ? L"[Libooth] Navigation completed.\n"
-        : L"[Libooth] Navigation failed.\n");
+    UINT64 id = 0;
+    if (success && SUCCEEDED(args->get_NavigationId(&id)) && id == navigation_id_) {
+        PostMessageW(window_, navigation_changed, generation_, id);
+    }
     return S_OK;
 }
 
@@ -294,6 +314,35 @@ LRESULT LoginWindow::handle_message(
             }
             return 0;
 
+        case navigation_changed:
+            if (w_param != generation_) return 0;
+            if (!l_param) {
+                login_check_.cancel();
+                SetWindowTextW(window_, window_title);
+            } else if (static_cast<UINT64>(l_param) == navigation_id_) {
+                checking_ = true;
+                login_check_.start(window_, environment_.Get(), options_.Get());
+            }
+            return 0;
+
+        case WM_TIMER:
+            if (login_check_.current(w_param)) {
+                login_check_.cancel();
+                checking_ = false;
+            }
+            return 0;
+
+        case LoginCheck::completed:
+            if (checking_ && login_check_.current(w_param)) {
+                login_check_.cancel();
+                checking_ = false;
+                if (l_param) {
+                    SetWindowTextW(window_, L"Logged in to BOOTH");
+                    OutputDebugStringW(L"[Libooth] BOOTH login detected.\n");
+                }
+            }
+            return 0;
+
         case webview_error_message:
             if (w_param != generation_) {
                 return 0;
@@ -314,7 +363,13 @@ LRESULT LoginWindow::handle_message(
 
         case WM_DESTROY:
             ++generation_;
+            checking_ = false;
+            login_check_.cancel();
+            options_.Reset();
+            environment_.Reset();
             if (webview_) {
+                webview_->remove_NavigationStarting(navigation_starting_token_);
+                navigation_starting_token_ = {};
                 webview_->remove_NavigationCompleted(navigation_completed_token_);
                 navigation_completed_token_ = {};
             }

@@ -26,6 +26,7 @@ set_target_properties(WebView2::Loader PROPERTIES
 add_library(LiboothNative SHARED
         src/login_window_api.cpp
         src/login_window.cpp
+        src/login_check.cpp
         src/secret_key_api.cpp
 )
 

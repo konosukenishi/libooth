@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../abi.h"
+#include "login_check.h"
 
 #include <windows.h>
 #include <ole2.h>
@@ -60,6 +61,12 @@ private:
     Microsoft::WRL::ComPtr<ICoreWebView2Controller> controller_;
     Microsoft::WRL::ComPtr<ICoreWebView2> webview_;
     EventRegistrationToken navigation_completed_token_{};
+    EventRegistrationToken navigation_starting_token_{};
+    Microsoft::WRL::ComPtr<ICoreWebView2Environment10> environment_;
+    Microsoft::WRL::ComPtr<ICoreWebView2ControllerOptions> options_;
+    LoginCheck login_check_;
+    UINT64 navigation_id_ = 0;
+    bool checking_ = false;
 
     uint64_t generation_ = 0;
     bool com_initialized_ = false;

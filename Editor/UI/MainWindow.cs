@@ -515,6 +515,21 @@ namespace Libooth.Editor.UI
             }
 
             dropdownMenu.AppendAction(
+                "Reload",
+                action =>
+                {
+                    if (_selectedUserState is { } userState)
+                    {
+                        _ = userState.ReloadItemsAsync();
+                    }
+                },
+                _ => _selectedUserState == null
+                    ? DropdownMenuAction.Status.Disabled
+                    : DropdownMenuAction.Status.Normal);
+
+            dropdownMenu.AppendSeparator();
+
+            dropdownMenu.AppendAction(
                 "Add user",
                 action => { _ = OnLoginButtonClickedAsync(); });
 
@@ -792,6 +807,12 @@ namespace Libooth.Editor.UI
 
                     await GetOrStartItemLoadingTask();
                 }
+            }
+
+            public Task ReloadItemsAsync()
+            {
+                CancelItemLoadingTask();
+                return GetOrStartItemLoadingTask();
             }
 
             public void CancelItemLoadingTask()

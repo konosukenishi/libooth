@@ -16,13 +16,11 @@ jobs:
         include:
           - runner: macos-15
             platform: macOS
-            shell: bash
             build: bash ./Native~/build-macos.sh
             binary: libLiboothNative.dylib
 
           - runner: windows-2025-vs2026
             platform: Windows
-            shell: pwsh
             build: ./Native~/build-windows.ps1
             binary: LiboothNative.dll
 
@@ -33,7 +31,6 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build native plugin
-        shell: ${{ matrix.shell }}
         run: ${{ matrix.build }}
 
       - name: Upload native plugin

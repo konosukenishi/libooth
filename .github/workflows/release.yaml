@@ -14,7 +14,7 @@ jobs:
     strategy:
       matrix:
         include:
-          - runner: macos-15
+          - runner: xcode-27
             platform: macOS
             build: bash ./Native~/build-macos.sh
             binary: libLiboothNative.dylib

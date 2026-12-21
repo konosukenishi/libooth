@@ -1,0 +1,94 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-native-plugins:
+    if: ${{ !github.event.deleted }}
+    strategy:
+      matrix:
+        include:
+          - runner: macos-15
+            platform: macOS
+            shell: bash
+            build: bash ./Native~/build-macos.sh
+            binary: libLiboothNative.dylib
+
+          - runner: windows-2025-vs2026
+            platform: Windows
+            shell: pwsh
+            build: ./Native~/build-windows.ps1
+            binary: LiboothNative.dll
+
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build native plugin
+        shell: ${{ matrix.shell }}
+        run: ${{ matrix.build }}
+
+      - name: Upload native plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.binary }}
+          path: Plugins/${{ matrix.platform }}/${{ matrix.binary }}
+          if-no-files-found: error
+
+  release:
+    needs: build-native-plugins
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download macOS plugin
+        uses: actions/download-artifact@v4
+        with:
+          name: libLiboothNative.dylib
+          path: Plugins/macOS
+
+      - name: Download Windows plugin
+        uses: actions/download-artifact@v4
+        with:
+          name: LiboothNative.dll
+          path: Plugins/Windows
+
+      - name: Determine ZIP path
+        id: archive
+        run: |
+          filename=$(jq -er '"\(.name)-\(.version).zip"' package.json)
+          echo "path=$RUNNER_TEMP/$filename" >> "$GITHUB_OUTPUT"
+
+      - name: Pack VPM ZIP
+        uses: openvpm/pack@v0.1.0-alpha.1
+        with:
+          package-path: .
+          output-path: ${{ steps.archive.outputs.path }}
+          ignore: |
+            /.git
+            /.github
+            /.gitignore
+            /Native~
+            /Test~
+
+      - name: Publish ZIP to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZIP_PATH: ${{ steps.archive.outputs.path }}
+        run: |
+          if gh release view -- "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload --clobber -- "$GITHUB_REF_NAME" "$ZIP_PATH"
+          else
+            gh release create --verify-tag --generate-notes -- "$GITHUB_REF_NAME" "$ZIP_PATH"
+          fi

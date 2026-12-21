@@ -68,7 +68,7 @@ jobs:
           echo "path=$RUNNER_TEMP/$filename" >> "$GITHUB_OUTPUT"
 
       - name: Pack VPM ZIP
-        uses: openvpm/pack@v0.1.0-alpha.1
+        uses: openvpm/pack@v0.1.0-alpha.2
         with:
           package-path: .
           output-path: ${{ steps.archive.outputs.path }}

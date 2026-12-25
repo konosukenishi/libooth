@@ -250,6 +250,11 @@ namespace Libooth.Editor.Booth
             var document = await ParseHtmlResponseAsync(response, cancellationToken);
             var documentNode = document.DocumentNode;
 
+            if (documentNode.SelectSingleNode($"//main//*[{BuildClassPredicate("private-shop-footer")}]") != null)
+            {
+                return null;
+            }
+
             var itemNode = documentNode.SelectSingleNodeOrThrow(
                 "//*[@id='items' and @data-product-id]");
 

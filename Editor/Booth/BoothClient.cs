@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -26,7 +27,7 @@ namespace Libooth.Editor.Booth
         public async Task<User> GetCurrentUserAsync(
             CancellationToken cancellationToken = default)
         {
-            var document = await GetDocumentAsync(
+            var document = await FetchHtmlDocumentAsync(
                 new Uri("https://accounts.booth.pm/library"),
                 cancellationToken);
 
@@ -187,7 +188,7 @@ namespace Libooth.Editor.Booth
             Uri libraryUrl,
             CancellationToken cancellationToken)
         {
-            var document = await GetDocumentAsync(libraryUrl, cancellationToken);
+            var document = await FetchHtmlDocumentAsync(libraryUrl, cancellationToken);
             var documentNode = document.DocumentNode;
 
             documentNode.SelectSingleNodeOrThrow(
@@ -232,14 +233,21 @@ namespace Libooth.Editor.Booth
             });
 
             var items = await Task.WhenAll(tasks);
-            return (items, hasNextPage);
+            return (items.OfType<Item>().ToArray(), hasNextPage);
         }
 
-        private async Task<Item> GetItemAsync(
+        private async Task<Item?> GetItemAsync(
             Uri itemUrl,
             CancellationToken cancellationToken)
         {
-            var document = await GetDocumentAsync(itemUrl, cancellationToken);
+            using var response = await _httpClient.GetAsync(itemUrl, cancellationToken);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return null;
+            }
+
+            var document = await ParseHtmlResponseAsync(response, cancellationToken);
             var documentNode = document.DocumentNode;
 
             var itemNode = documentNode.SelectSingleNodeOrThrow(
@@ -395,7 +403,7 @@ namespace Libooth.Editor.Booth
             string itemId,
             CancellationToken cancellationToken)
         {
-            var document = await GetDocumentAsync(orderUrl, cancellationToken);
+            var document = await FetchHtmlDocumentAsync(orderUrl, cancellationToken);
             var documentNode = document.DocumentNode;
 
             var fileRowNodes = documentNode.SelectNodesOrEmpty(
@@ -454,7 +462,7 @@ namespace Libooth.Editor.Booth
             Uri giftUrl,
             CancellationToken cancellationToken)
         {
-            var document = await GetDocumentAsync(giftUrl, cancellationToken);
+            var document = await FetchHtmlDocumentAsync(giftUrl, cancellationToken);
             var documentNode = document.DocumentNode;
 
             var downloadNodes = documentNode.SelectNodesOrEmpty(
@@ -507,18 +515,25 @@ namespace Libooth.Editor.Booth
             return files.ToArray();
         }
 
-        private async Task<HtmlDocument> GetDocumentAsync(
+        private async Task<HtmlDocument> FetchHtmlDocumentAsync(
             Uri url,
             CancellationToken cancellationToken)
         {
             using var response = await _httpClient.GetAsync(url, cancellationToken);
+            return await ParseHtmlResponseAsync(response, cancellationToken);
+        }
+
+        private static async Task<HtmlDocument> ParseHtmlResponseAsync(
+            HttpResponseMessage response,
+            CancellationToken cancellationToken)
+        {
             response.EnsureSuccessStatusCode();
 
             var responseUrl = response.RequestMessage?.RequestUri;
             if (responseUrl?.AbsolutePath.TrimEnd('/') == "/users/sign_in")
             {
                 throw new InvalidOperationException(
-                    $"BOOTH authentication is invalid. The request was redirected to the sign-in page. URL: {url}");
+                    "BOOTH authentication is invalid. The request was redirected to the sign-in page.");
             }
 
             var html = await response.Content.ReadAsStringAsync();

@@ -91,6 +91,10 @@
     min-height: 0;
 }
 
+#items.loading .unity-list-view__empty-label {
+    display: none;
+}
+
 #loading-indicator {
     display: none;
     flex-direction: row;

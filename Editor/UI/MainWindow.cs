@@ -559,6 +559,7 @@ namespace Libooth.Editor.UI
             _visibleItems.AddRange(items.Where(item =>
                 item.Name.IndexOf(searchQuery, StringComparison.OrdinalIgnoreCase) >= 0));
 
+            _itemListView.EnableInClassList("loading", isLoading);
             _itemListView.RefreshItems();
 
             _loadingIndicator.style.display = isLoading

@@ -1,6 +1,6 @@
 {
   "name": "dev.konosuke.libooth",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "displayName": "Libooth",
   "description": "Browse and import BOOTH items in the Unity Editor.",
   "license": "MIT",

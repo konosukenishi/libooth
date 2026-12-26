@@ -91,25 +91,6 @@
     min-height: 0;
 }
 
-#items.loading .unity-list-view__empty-label {
-    display: none;
-}
-
-#loading-indicator {
-    display: none;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    padding: 4px;
-}
-
-#loading-icon {
-    width: 16px;
-    height: 16px;
-    margin-right: 4px;
-}
-
 .sidebar-item {
     flex-direction: row;
     flex-grow: 1;
@@ -130,6 +111,35 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.loading-indicator {
+    display: none;
+    flex-grow: 1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    padding: 4px;
+}
+
+#loading-icon {
+    width: 16px;
+    height: 16px;
+    margin-right: 4px;
+}
+
+.sidebar-item.loading:hover {
+    background-color: transparent;
+}
+
+.sidebar-item.loading > .loading-indicator {
+    display: flex;
+}
+
+.sidebar-item.loading > RemoteImage,
+.sidebar-item.loading > Label {
+    display: none;
 }
 
 #content {

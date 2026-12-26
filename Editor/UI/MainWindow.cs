@@ -37,8 +37,6 @@ namespace Libooth.Editor.UI
         private Label _userNameLabel = null!;
         private ToolbarSearchField _searchField = null!;
         private ListView _itemListView = null!;
-        private VisualElement _loadingIndicator = null!;
-        private LoadingSpinner _loadingSpinner = null!;
         private VisualElement _contentContainer = null!;
         private AmbientBackground _ambientBackground = null!;
         private RemoteImage _coverImage = null!;
@@ -269,8 +267,6 @@ namespace Libooth.Editor.UI
             _userNameLabel = rootVisualElement.Q<Label>("user-name");
             _searchField = rootVisualElement.Q<ToolbarSearchField>("search");
             _itemListView = rootVisualElement.Q<ListView>("items");
-            _loadingIndicator = rootVisualElement.Q<VisualElement>("loading-indicator");
-            _loadingSpinner = rootVisualElement.Q<LoadingSpinner>("loading-icon");
             _contentContainer = rootVisualElement.Q<VisualElement>("content");
             _ambientBackground = rootVisualElement.Q<AmbientBackground>("glow");
             _coverImage = rootVisualElement.Q<RemoteImage>("cover");
@@ -287,42 +283,49 @@ namespace Libooth.Editor.UI
 
             _searchField.RegisterValueChangedCallback(_ => UpdateItemListView());
 
-            _itemListView.itemsSource = _visibleItems;
-
             _itemListView.makeItem = () =>
             {
                 var itemContainer = new VisualElement();
                 itemContainer.AddToClassList("sidebar-item");
+                itemContainer.Add(new RemoteImage { name = "thumbnail" });
+                itemContainer.Add(new Label { name = "name", enableRichText = false });
 
-                var thumbnailImage = new RemoteImage
-                {
-                    name = "thumbnail"
-                };
-
-                var nameLabel = new Label
-                {
-                    name = "name",
-                    enableRichText = false
-                };
-
-                itemContainer.Add(thumbnailImage);
-                itemContainer.Add(nameLabel);
+                var loadingIndicator = new VisualElement();
+                loadingIndicator.AddToClassList("loading-indicator");
+                loadingIndicator.Add(new LoadingSpinner { name = "loading-icon" });
+                loadingIndicator.Add(new Label("Loading..."));
+                itemContainer.Add(loadingIndicator);
 
                 return itemContainer;
             };
 
             _itemListView.bindItem = (element, index) =>
             {
-                var item = _visibleItems[index];
-
-                element.Q<RemoteImage>("thumbnail").Source = item.ThumbnailUrl;
-                element.Q<Label>("name").text = item.Name;
-                element.tooltip = item.Name;
+                var item = _itemListView.itemsSource[index] as Item;
+                element.EnableInClassList("loading", item == null);
+                element.Q<LoadingSpinner>().IsSpinning = item == null;
+                element.Q<RemoteImage>("thumbnail").Source = item?.ThumbnailUrl;
+                element.Q<Label>("name").text = item?.Name ?? "";
+                element.tooltip = item?.Name ?? "";
             };
 
-            _itemListView.unbindItem = (element, _) => { element.Q<RemoteImage>("thumbnail").Source = null; };
+            _itemListView.unbindItem = (element, _) =>
+            {
+                element.Q<RemoteImage>("thumbnail").Source = null;
+                element.Q<LoadingSpinner>().IsSpinning = false;
+            };
 
-            _itemListView.selectionChanged += selection => { SelectItem(selection.OfType<Item>().FirstOrDefault()); };
+            _itemListView.selectionChanged += selection =>
+            {
+                if (_itemListView is { selectedIndex: >= 0, selectedItem: null })
+                {
+                    var index = _selectedItem == null ? -1 : _visibleItems.IndexOf(_selectedItem);
+                    _itemListView.SetSelectionWithoutNotify(index >= 0 ? new[] { index } : Array.Empty<int>());
+                    return;
+                }
+
+                SelectItem(selection.OfType<Item>().FirstOrDefault());
+            };
 
             _coverImage.ImageChanged += texture => { _ambientBackground.Source = texture; };
 
@@ -559,13 +562,16 @@ namespace Libooth.Editor.UI
             _visibleItems.AddRange(items.Where(item =>
                 item.Name.IndexOf(searchQuery, StringComparison.OrdinalIgnoreCase) >= 0));
 
-            _itemListView.EnableInClassList("loading", isLoading);
-            _itemListView.RefreshItems();
-
-            _loadingIndicator.style.display = isLoading
-                ? DisplayStyle.Flex
-                : DisplayStyle.None;
-            _loadingSpinner.IsSpinning = isLoading;
+            if (!isLoading && ReferenceEquals(_itemListView.itemsSource, _visibleItems))
+            {
+                _itemListView.RefreshItems();
+            }
+            else
+            {
+                _itemListView.itemsSource = isLoading
+                    ? _visibleItems.Append(null).ToArray()
+                    : _visibleItems;
+            }
 
             var selectedItemIndex = _visibleItems.FindIndex(item =>
                 item.Id == selectedItemId);

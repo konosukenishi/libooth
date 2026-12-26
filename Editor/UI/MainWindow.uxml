@@ -18,10 +18,6 @@
             <uie:ToolbarSearchField name="search" />
             <ui:ListView name="items"
                          fixed-item-height="56" />
-            <ui:VisualElement name="loading-indicator">
-                <libooth:LoadingSpinner name="loading-icon" />
-                <ui:Label text="Loading..." />
-            </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="content">
             <ui:Label name="content-placeholder"

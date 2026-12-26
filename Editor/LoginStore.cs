@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -17,7 +16,7 @@ namespace Libooth.Editor
         private const byte FormatVersion = 1;
         private const int IvSize = 16;
         private const int TagSize = 32;
-        
+
         private static readonly JsonSerializerOptions JsonOptions = new()
         {
             IncludeFields = true
@@ -39,30 +38,31 @@ namespace Libooth.Editor
             _file = file;
         }
 
-        public async Task<Dictionary<string, CookieContainer>> GetLoginsAsync()
+        public async Task<List<(string Id, CookieContainer CookieContainer)>> GetLoginsAsync()
         {
             await _semaphore.WaitAsync();
 
             try
             {
                 var logins = await ReadLoginsAsync();
-                
-                return logins.ToDictionary(
-                    login => login.Key,
-                    login =>
+
+                var result = new List<(string Id, CookieContainer CookieContainer)>(logins.Count);
+                foreach (var login in logins)
+                {
+                    var cookieContainer = new CookieContainer(
+                        int.MaxValue,
+                        int.MaxValue,
+                        int.MaxValue);
+
+                    foreach (var (origin, header) in login.Cookies)
                     {
-                        var cookieContainer = new CookieContainer(
-                            int.MaxValue,
-                            int.MaxValue,
-                            int.MaxValue);
+                        cookieContainer.SetCookies(origin, header);
+                    }
 
-                        foreach (var (origin, header) in login.Value)
-                        {
-                            cookieContainer.SetCookies(origin, header);
-                        }
+                    result.Add((login.Id, cookieContainer));
+                }
 
-                        return cookieContainer;
-                    });
+                return result;
             }
             finally
             {
@@ -80,7 +80,8 @@ namespace Libooth.Editor
             {
                 var logins = await ReadLoginsAsync();
 
-                logins[id] = cookies;
+                logins.RemoveAll(login => login.Id == id);
+                logins.Insert(0, new SavedLogin(id, cookies));
 
                 await WriteLoginsAsync(logins);
             }
@@ -98,7 +99,7 @@ namespace Libooth.Editor
             {
                 var logins = await ReadLoginsAsync();
 
-                if (!logins.Remove(id))
+                if (logins.RemoveAll(login => login.Id == id) == 0)
                 {
                     return false;
                 }
@@ -112,11 +113,11 @@ namespace Libooth.Editor
             }
         }
 
-        private async Task<Dictionary<string, (Uri Origin, string Header)[]>> ReadLoginsAsync()
+        private async Task<List<SavedLogin>> ReadLoginsAsync()
         {
             if (!File.Exists(_file.FullName))
             {
-                return new Dictionary<string, (Uri Origin, string Header)[]>();
+                return new List<SavedLogin>();
             }
 
             var encrypted = await File.ReadAllBytesAsync(_file.FullName);
@@ -124,9 +125,7 @@ namespace Libooth.Editor
 
             try
             {
-                return JsonSerializer.Deserialize<
-                           Dictionary<string, (Uri Origin, string Header)[]>>(
-                           json, JsonOptions)
+                return JsonSerializer.Deserialize<List<SavedLogin>>(json, JsonOptions)
                        ?? throw new InvalidDataException(
                            "The login data is invalid.");
             }
@@ -137,7 +136,7 @@ namespace Libooth.Editor
         }
 
         private async Task WriteLoginsAsync(
-            Dictionary<string, (Uri Origin, string Header)[]> logins)
+            List<SavedLogin> logins)
         {
             var json = JsonSerializer.SerializeToUtf8Bytes(logins, JsonOptions);
 
@@ -292,6 +291,12 @@ namespace Libooth.Editor
             {
                 CryptographicOperations.ZeroMemory(masterKey);
             }
+        }
+
+        private sealed record SavedLogin(string Id, (Uri Origin, string Header)[] Cookies)
+        {
+            public string Id { get; } = Id;
+            public (Uri Origin, string Header)[] Cookies { get; } = Cookies;
         }
     }
 }

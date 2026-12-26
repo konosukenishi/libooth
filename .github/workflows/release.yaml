@@ -37,7 +37,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.binary }}
-          path: Plugins/${{ matrix.platform }}/${{ matrix.binary }}
+          path: |
+            Plugins/${{ matrix.platform }}/${{ matrix.binary }}
+            Plugins/${{ matrix.platform }}/WebView2-*.txt
           if-no-files-found: error
 
   release:
@@ -78,6 +80,15 @@ jobs:
             /.gitignore
             /Native~
             /Test~
+
+      - name: Verify Windows plugin and licenses in ZIP
+        env:
+          ZIP_PATH: ${{ steps.archive.outputs.path }}
+        run: |
+          unzip -tq "$ZIP_PATH" Plugins/Windows/LiboothNative.dll
+          for file in LICENSE Plugins/Windows/WebView2-{LICENSE,NOTICE}.txt; do
+            unzip -p "$ZIP_PATH" "$file" | cmp - "$file"
+          done
 
       - name: Publish ZIP to GitHub Release
         env:

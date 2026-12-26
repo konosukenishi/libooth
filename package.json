@@ -3,6 +3,7 @@
   "version": "0.1.0-alpha.1",
   "displayName": "Libooth",
   "description": "Browse and import BOOTH items in the Unity Editor.",
+  "license": "MIT",
   "unity": "2022.3",
   "url": "https://example.invalid/package.zip",
   "author": {

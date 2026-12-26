@@ -15,6 +15,14 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(webview2)
 
+foreach(document IN ITEMS LICENSE.txt NOTICE.txt)
+    configure_file(
+            "${webview2_SOURCE_DIR}/${document}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../../Plugins/Windows/WebView2-${document}"
+            COPYONLY
+    )
+endforeach()
+
 add_library(WebView2::Loader STATIC IMPORTED)
 
 set_target_properties(WebView2::Loader PROPERTIES

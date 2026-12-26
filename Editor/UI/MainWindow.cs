@@ -37,6 +37,8 @@ namespace Libooth.Editor.UI
         private Label _userNameLabel = null!;
         private ToolbarSearchField _searchField = null!;
         private ListView _itemListView = null!;
+        private VisualElement _loadingIndicator = null!;
+        private LoadingSpinner _loadingSpinner = null!;
         private VisualElement _contentContainer = null!;
         private AmbientBackground _ambientBackground = null!;
         private RemoteImage _coverImage = null!;
@@ -267,13 +269,15 @@ namespace Libooth.Editor.UI
             _userNameLabel = rootVisualElement.Q<Label>("user-name");
             _searchField = rootVisualElement.Q<ToolbarSearchField>("search");
             _itemListView = rootVisualElement.Q<ListView>("items");
+            _loadingIndicator = rootVisualElement.Q<VisualElement>("loading-indicator");
+            _loadingSpinner = rootVisualElement.Q<LoadingSpinner>("loading-icon");
             _contentContainer = rootVisualElement.Q<VisualElement>("content");
             _ambientBackground = rootVisualElement.Q<AmbientBackground>("glow");
             _coverImage = rootVisualElement.Q<RemoteImage>("cover");
             _titleLabel = rootVisualElement.Q<Label>("title");
-            _bodyScrollView = rootVisualElement.Q<ScrollView>("body");
             _downloadablesTab = rootVisualElement.Q<ToolbarToggle>("downloadables-tab");
             _descriptionTab = rootVisualElement.Q<ToolbarToggle>("description-tab");
+            _bodyScrollView = rootVisualElement.Q<ScrollView>("body");
 
             _loginButton.clicked += () => _ = OnLoginButtonClickedAsync();
 
@@ -547,6 +551,7 @@ namespace Libooth.Editor.UI
             var selectedItemId = _selectedItem?.Id;
             var searchQuery = _searchField.value.Trim();
             var items = _selectedUserState?.Items ?? Array.Empty<Item>();
+            var isLoading = _selectedUserState?.IsLoading == true;
 
             _itemListView.SetSelectionWithoutNotify(Array.Empty<int>());
 
@@ -555,6 +560,11 @@ namespace Libooth.Editor.UI
                 item.Name.IndexOf(searchQuery, StringComparison.OrdinalIgnoreCase) >= 0));
 
             _itemListView.RefreshItems();
+
+            _loadingIndicator.style.display = isLoading
+                ? DisplayStyle.Flex
+                : DisplayStyle.None;
+            _loadingSpinner.IsSpinning = isLoading;
 
             var selectedItemIndex = _visibleItems.FindIndex(item =>
                 item.Id == selectedItemId);
@@ -772,6 +782,8 @@ namespace Libooth.Editor.UI
             public Item[] Items { get; private set; } = Array.Empty<Item>();
             public CookieContainer CookieContainer { get; }
 
+            public bool IsLoading => _cancellationTokenSource != null;
+
             public event Action? ItemsChanged;
 
             private Task? _loadingTask;
@@ -849,6 +861,8 @@ namespace Libooth.Editor.UI
 
                 try
                 {
+                    ItemsChanged?.Invoke();
+
                     using var httpClient = new HttpClient(new HttpClientHandler
                     {
                         CookieContainer = CookieContainer
@@ -928,6 +942,7 @@ namespace Libooth.Editor.UI
                 finally
                 {
                     _cancellationTokenSource = null;
+                    ItemsChanged?.Invoke();
                 }
             }
         }

@@ -91,6 +91,21 @@
     min-height: 0;
 }
 
+#loading-indicator {
+    display: none;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    padding: 4px;
+}
+
+#loading-icon {
+    width: 16px;
+    height: 16px;
+    margin-right: 4px;
+}
+
 .sidebar-item {
     flex-direction: row;
     flex-grow: 1;

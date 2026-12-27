@@ -432,6 +432,43 @@ namespace Libooth.Editor.UI
 
         private void OnSaveClicked()
         {
+            if (SelectedItem is not { } fileSystemInfo)
+            {
+                return;
+            }
+
+            var previousDirectory = EditorPrefs.GetString(SaveDirectoryKey, "");
+            var initialDirectory = Directory.Exists(previousDirectory) ? previousDirectory : "";
+
+            var destination = fileSystemInfo is DirectoryInfo
+                ? EditorUtility.SaveFolderPanel("Save folder as", initialDirectory, fileSystemInfo.Name)
+                : EditorUtility.SaveFilePanel("Save file as", initialDirectory, fileSystemInfo.Name, "");
+
+            if (string.IsNullOrEmpty(destination)) return;
+
+            try
+            {
+                if (fileSystemInfo is DirectoryInfo)
+                {
+                    if (Directory.Exists(destination) || File.Exists(destination))
+                    {
+                        throw new IOException("Choose a new folder name.");
+                    }
+
+                    FileUtil.CopyFileOrDirectory(fileSystemInfo.FullName, destination);
+                }
+                else
+                {
+                    File.Copy(fileSystemInfo.FullName, destination, overwrite: true);
+                }
+
+                EditorPrefs.SetString(SaveDirectoryKey, Path.GetDirectoryName(destination));
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                EditorUtility.DisplayDialog("Save failed", exception.Message, "OK");
+            }
         }
 
         private void OnImportClicked()

@@ -261,9 +261,23 @@ namespace Libooth.Editor.UI
                     using var archive = new ZipArchive(
                         stream, ZipArchiveMode.Read, leaveOpen: true, new ArchiveNameEncoding());
 
-                    cancellationToken.ThrowIfCancellationRequested();
+                    var extractionPath = extractionDirectory.FullName;
 
-                    archive.ExtractToDirectory(extractionDirectory.FullName);
+                    if (archive.Entries
+                            .Where(entry => !string.IsNullOrEmpty(entry.Name))
+                            .Select(entry => entry.FullName.Split('/')[0])
+                            .Distinct(StringComparer.Ordinal)
+                            .Count() != 1 ||
+                        archive.Entries.Where(entry => !string.IsNullOrEmpty(entry.Name))
+                            .Any(entry => !entry.FullName.Contains("/")))
+                    {
+                        extractionPath = Path.Combine(
+                            extractionDirectory.FullName,
+                            Path.GetFileNameWithoutExtension(downloadable.Name));
+                    }
+
+                    cancellationToken.ThrowIfCancellationRequested();
+                    archive.ExtractToDirectory(extractionPath);
                 }, cancellationToken);
 
                 cancellationToken.ThrowIfCancellationRequested();
@@ -305,12 +319,12 @@ namespace Libooth.Editor.UI
                         UpdateFooter();
                     }
                 }
-                
+
                 if (extractionDirectory != null && ReferenceEquals(extractionDirectory, _extractionDirectory))
                 {
                     _extractionDirectory = null;
                 }
-                
+
                 if (extractionDirectory != null && Directory.Exists(extractionDirectory.FullName))
                 {
                     extractionDirectory.Delete(recursive: true);

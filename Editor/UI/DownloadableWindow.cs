@@ -469,6 +469,24 @@ namespace Libooth.Editor.UI
 
         private void OnImportClicked()
         {
+            if (SelectedItem is not FileInfo fileInfo ||
+                !fileInfo.Extension.Equals(UnityPackageExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            try
+            {
+                AssetDatabase.ImportPackage(fileInfo.FullName, interactive: true);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                EditorUtility.DisplayDialog(
+                    "Import failed",
+                    "Could not import this Unity package. See the Console for details.",
+                    "OK");
+            }
         }
 
         private sealed class ArchiveNameEncoding : UTF8Encoding

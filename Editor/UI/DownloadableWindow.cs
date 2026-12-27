@@ -101,6 +101,14 @@ namespace Libooth.Editor.UI
                 }, TrickleDown.TrickleDown);
 
                 _fileTreeView.selectionChanged += _ => UpdateFooter();
+                
+                _fileTreeView.itemsChosen += _ =>
+                {
+                    if (SelectedItem is FileInfo file)
+                    {
+                        EditorUtility.OpenWithDefaultApp(file.FullName);
+                    }                        
+                };
 
                 _fileTreeView.makeItem = () =>
                 {

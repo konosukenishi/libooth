@@ -5,27 +5,39 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Libooth.Editor.Booth;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Button = UnityEngine.UIElements.Button;
+using Image = UnityEngine.UIElements.Image;
+using Label = UnityEngine.UIElements.Label;
+using TreeView = UnityEngine.UIElements.TreeView;
 
 namespace Libooth.Editor.UI
 {
     public sealed class DownloadableWindow : EditorWindow
     {
-        private const string UnityPackageExtension = ".unitypackage";
+        private static readonly char[] InvalidPathSegmentChars =
+            Path.GetInvalidFileNameChars().Union(@"/\:").ToArray();
+
         private const string ZipExtension = ".zip";
+        private const string PngExtension = ".png";
+        private const string JpgExtension = ".jpg";
+        private const string JpegExtension = ".jpeg";
+        private const string UnityPackageExtension = ".unitypackage";
 
         private const string SaveDirectoryKey = "dev.konosuke.libooth.SaveDirectory";
-        
+
         public Downloadable? Downloadable { get; private set; }
 
         [SerializeField] private VisualTreeAsset? uxml;
-        [SerializeField] private Texture2D? packageIcon;
         [SerializeField] private Texture2D? folderIcon;
+        [SerializeField] private Texture2D? packageIcon;
+        [SerializeField] private Texture2D? imageIcon;
 
         private RemoteImage _thumbnailImage = null!;
         private Label _titleLabel = null!;
@@ -33,19 +45,17 @@ namespace Libooth.Editor.UI
         private ProgressBar _progressBar = null!;
         private Label _progressTextLabel = null!;
         private VisualElement _bodyContainer = null!;
-        private TreeView _unityPackageTreeView = null!;
+        private TreeView _fileTreeView = null!;
         private Button _saveButton = null!;
-        private Button _cancelButton = null!;
         private Button _importButton = null!;
-        
-        private readonly List<(string Name, int Index)> _unityPackages = new();
-        
-        private readonly HashSet<int> _selectedUnityPackageIndices = new();
+        private Button _closeButton = null!;
 
-        private readonly TaskCompletionSource<bool> _guiCreated =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private FileSystemInfo? SelectedItem => _fileTreeView.selectedItem as FileSystemInfo;
+        private DirectoryInfo? _extractionDirectory;
 
         private CancellationTokenSource? _cancellationTokenSource;
+
+        private readonly TaskCompletionSource<bool> _createGuiTaskCompletionSource = new();
 
         public void CreateGUI()
         {
@@ -60,17 +70,28 @@ namespace Libooth.Editor.UI
                 }
 
                 uxml.CloneTree(rootVisualElement);
-                
+
+                _thumbnailImage = rootVisualElement.Q<RemoteImage>("thumbnail");
+                _titleLabel = rootVisualElement.Q<Label>("title");
+                _progressContainer = rootVisualElement.Q<VisualElement>("progress");
+                _progressBar = rootVisualElement.Q<ProgressBar>("progress-bar");
+                _progressTextLabel = rootVisualElement.Q<Label>("progress-text");
+                _bodyContainer = rootVisualElement.Q<VisualElement>("body");
+                _fileTreeView = rootVisualElement.Q<TreeView>("files");
+                _saveButton = rootVisualElement.Q<Button>("save");
+                _importButton = rootVisualElement.Q<Button>("import");
+                _closeButton = rootVisualElement.Q<Button>("close");
+
                 rootVisualElement.RegisterCallback<KeyDownEvent>(evt =>
                 {
                     if (evt.keyCode != KeyCode.Escape)
                     {
                         return;
                     }
-                    
+
                     evt.PreventDefault();
                     evt.StopPropagation();
-                    
+
                     if (_cancellationTokenSource != null)
                     {
                         return;
@@ -79,91 +100,55 @@ namespace Libooth.Editor.UI
                     Close();
                 }, TrickleDown.TrickleDown);
 
-                _progressContainer = rootVisualElement.Q("progress");
-                _progressBar = rootVisualElement.Q<ProgressBar>("progress-bar");
-                _progressTextLabel = rootVisualElement.Q<Label>("progress-text");
-                _thumbnailImage = rootVisualElement.Q<RemoteImage>("thumbnail");
-                _titleLabel = rootVisualElement.Q<Label>("title");
-                _bodyContainer = rootVisualElement.Q<VisualElement>("body");
-                _unityPackageTreeView = rootVisualElement.Q<TreeView>("unity-packages");
-                _saveButton = rootVisualElement.Q<Button>("save");
-                _cancelButton = rootVisualElement.Q<Button>("cancel");
-                _importButton = rootVisualElement.Q<Button>("import");
+                _fileTreeView.selectionChanged += _ => UpdateFooter();
 
-                _unityPackageTreeView.makeItem = () =>
+                _fileTreeView.makeItem = () =>
                 {
-                    var rowContainer = new VisualElement();
-                    rowContainer.AddToClassList("unity-package");
-
-                    var toggle = new Toggle();
-                    toggle.RegisterValueChangedCallback(change =>
-                    {
-                        foreach (var index in (int[])rowContainer.userData)
-                        {
-                            if (change.newValue)
-                            {
-                                _selectedUnityPackageIndices.Add(index);
-                            }
-                            else
-                            {
-                                _selectedUnityPackageIndices.Remove(index);
-                            }
-                        }
-
-                        UpdateControls();
-                        _unityPackageTreeView.RefreshItems();
-                    });
-
-                    var iconImage = new Image
-                    {
-                        scaleMode = ScaleMode.ScaleToFit,
-                        pickingMode = PickingMode.Ignore
-                    };
-
-                    var nameLabel = new Label
-                    {
-                        name = "name",
-                        pickingMode = PickingMode.Ignore
-                    };
-
-                    rowContainer.Add(toggle);
-                    rowContainer.Add(iconImage);
-                    rowContainer.Add(nameLabel);
-
-                    return rowContainer;
+                    var itemContainer = new VisualElement();
+                    itemContainer.AddToClassList("files-item");
+                    itemContainer.Add(new Image { scaleMode = ScaleMode.ScaleToFit });
+                    itemContainer.Add(new Label());
+                    return itemContainer;
                 };
 
-                _unityPackageTreeView.bindItem = (rowContainer, index) =>
+                _fileTreeView.bindItem = (element, index) =>
                 {
-                    var item = _unityPackageTreeView
-                        .GetItemDataForIndex<UnityPackageTreeViewItem>(index);
+                    var fileSystemInfo = _fileTreeView.GetItemDataForIndex<FileSystemInfo>(index);
 
-                    rowContainer.userData = item.Indices;
-                    rowContainer.tooltip = item.Name;
+                    element.Q<Image>().image = fileSystemInfo switch
+                    {
+                        DirectoryInfo => folderIcon,
+                        FileInfo fileInfo when fileInfo.Extension.Equals(
+                            UnityPackageExtension,
+                            StringComparison.OrdinalIgnoreCase) => packageIcon,
+                        FileInfo fileInfo when fileInfo.Extension.Equals(
+                            PngExtension,
+                            StringComparison.OrdinalIgnoreCase) => imageIcon,
+                        FileInfo fileInfo when fileInfo.Extension.Equals(
+                            JpgExtension,
+                            StringComparison.OrdinalIgnoreCase) => imageIcon,
+                        FileInfo fileInfo when fileInfo.Extension.Equals(
+                            JpegExtension,
+                            StringComparison.OrdinalIgnoreCase) => imageIcon,
+                        _ => EditorGUIUtility.IconContent("DefaultAsset Icon").image
+                    };
 
-                    var count = item.Indices.Count(_selectedUnityPackageIndices.Contains);
-                    var toggle = rowContainer.Q<Toggle>();
-
-                    toggle.SetValueWithoutNotify(count == item.Indices.Length);
-                    toggle.showMixedValue = count > 0 && count < item.Indices.Length;
-
-                    rowContainer.Q<Image>().image = _unityPackageTreeView.GetChildrenIdsForIndex(index).Any()
-                        ? folderIcon
-                        : packageIcon;
-
-                    rowContainer.Q<Label>("name").text = item.Name;
+                    element.Q<Label>().text = fileSystemInfo.Name;
                 };
 
                 _saveButton.clicked += OnSaveClicked;
-                _cancelButton.clicked += Close;
-                _importButton.clicked += OnImportButtonClicked;
 
-                UpdateControls();
-                _guiCreated.TrySetResult(true);
+                _importButton.clicked += OnImportClicked;
+
+                _closeButton.clicked += Close;
+
+                _createGuiTaskCompletionSource.TrySetResult(true);
+
+                UpdateFooter();
             }
             catch (Exception exception)
             {
-                _guiCreated.TrySetException(exception);
+                _createGuiTaskCompletionSource.SetException(exception);
             }
         }
 
@@ -178,86 +163,97 @@ namespace Libooth.Editor.UI
             _cancellationTokenSource = cancellationTokenSource;
 
             var cancellationToken = cancellationTokenSource.Token;
-            
+
             Downloadable = downloadable;
+
+            DirectoryInfo? extractionDirectory = null;
 
             try
             {
-                await _guiCreated.Task;
+                await _createGuiTaskCompletionSource.Task;
                 cancellationToken.ThrowIfCancellationRequested();
-                
-                _unityPackages.Clear();
-                _selectedUnityPackageIndices.Clear();
+                ClearExtraction();
 
                 titleContent = new GUIContent(downloadable.Name);
 
                 _thumbnailImage.Source = thumbnailUrl;
                 _thumbnailImage.style.display =
                     thumbnailUrl == null ? DisplayStyle.None : DisplayStyle.Flex;
+
                 _titleLabel.text = downloadable.Name;
                 _titleLabel.tooltip = downloadable.Name;
 
                 _progressContainer.style.display = DisplayStyle.Flex;
-                _progressBar.style.display = DisplayStyle.Flex;
+
                 _progressBar.value = 0;
+                _progressBar.style.display = DisplayStyle.Flex;
+
                 _progressTextLabel.text = "Loading...";
 
                 _bodyContainer.style.display = DisplayStyle.None;
-                _unityPackageTreeView.SetRootItems(
-                    new List<TreeViewItemData<UnityPackageTreeViewItem>>());
 
-                UpdateControls();
-                
+                _fileTreeView.ClearSelection();
+                _fileTreeView.SetRootItems(new List<TreeViewItemData<FileSystemInfo>>());
+
+
+                var progress = new Progress<BoothClient.DownloadProgress>();
+                progress.ProgressChanged += OnProgressChanged;
+
                 FileInfo? downloadedFile = null;
 
-                var progress = new Progress<BoothClient.DownloadProgress>(value =>
+                try
                 {
-                    if (this == null ||
-                        cancellationToken.IsCancellationRequested ||
-                        _cancellationTokenSource?.Token != cancellationToken ||
-                        downloadedFile != null)
-                    {
-                        return;
-                    }
-
-                    if (value.TotalBytes is > 0)
-                    {
-                        var fraction = (double)value.DownloadedBytes / value.TotalBytes;
-
-                        _progressBar.value = (float)(fraction * 100);
-                        _progressTextLabel.text = $"Downloading: {fraction:P0}";
-                    }
-                    else
-                    {
-                        _progressTextLabel.text =
-                            $"Downloaded: {value.DownloadedBytes / 1048576d:F1}MB";
-                    }
-                });
-
-                downloadedFile = await DownloadCache.Local.GetCacheOrDownloadAsync(
-                    client,
-                    downloadable,
-                    progress,
-                    cancellationToken);
+                    downloadedFile = await DownloadCache.Local.GetCacheOrDownloadAsync(
+                        client, downloadable, progress, cancellationToken);
+                }
+                finally
+                {
+                    progress.ProgressChanged -= OnProgressChanged;
+                }
 
                 cancellationToken.ThrowIfCancellationRequested();
 
                 _progressBar.value = 100;
-                _progressTextLabel.text = "Reading Unity packages...";
 
-                var unityPackages = await Task.Run(
-                    () => FindUnityPackages(downloadedFile, downloadable.Name, cancellationToken),
-                    cancellationToken);
+                _progressTextLabel.text = "Reading files...";
+
+                extractionDirectory = Directory.CreateDirectory(FileUtil.GetUniqueTempPathInProject());
+
+                await Task.Run(async () =>
+                {
+                    if (!Path.GetExtension(downloadable.Name).Equals(ZipExtension, StringComparison.OrdinalIgnoreCase))
+                    {
+                        var file = new FileInfo(Path.Combine(extractionDirectory.FullName, downloadable.Name));
+
+                        await using var inputStream = downloadedFile.OpenRead();
+                        await using var outputStream = file.Open(FileMode.CreateNew, FileAccess.Write, FileShare.None);
+
+                        await inputStream.CopyToAsync(outputStream, 81920, cancellationToken);
+
+                        return;
+                    }
+
+                    await using var stream = new FileStream(
+                        downloadedFile.FullName, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+
+                    using var archive = new ZipArchive(
+                        stream, ZipArchiveMode.Read, leaveOpen: true, new ArchiveNameEncoding());
+
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    archive.ExtractToDirectory(extractionDirectory.FullName);
+                }, cancellationToken);
 
                 cancellationToken.ThrowIfCancellationRequested();
 
-                _unityPackages.AddRange(unityPackages);
-                RebuildUnityPackagesTreeView();
+                _extractionDirectory = extractionDirectory;
+                extractionDirectory = null;
+
+                await UpdateFileTreeViewAsync(cancellationToken);
 
                 _progressContainer.style.display = DisplayStyle.None;
 
                 _bodyContainer.style.display = DisplayStyle.Flex;
-                _bodyContainer.EnableInClassList("empty", _unityPackages.Count == 0);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -284,318 +280,144 @@ namespace Libooth.Editor.UI
 
                     if (this != null)
                     {
-                        UpdateControls();
+                        UpdateFooter();
                     }
                 }
+                
+                if (extractionDirectory != null && ReferenceEquals(extractionDirectory, _extractionDirectory))
+                {
+                    _extractionDirectory = null;
+                }
+                
+                if (extractionDirectory != null && Directory.Exists(extractionDirectory.FullName))
+                {
+                    extractionDirectory.Delete(recursive: true);
+                }
             }
-        }
-
-        private void RebuildUnityPackagesTreeView()
-        {
-            var nextId = 0;
-
-            var unityPackagePaths = _unityPackages
-                .Select(unityPackage => (
-                    Segments: unityPackage.Name.Replace('\\', '/')
-                        .Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries),
-                    unityPackage.Index))
-                .ToArray();
-
-            _unityPackageTreeView.SetRootItems(CreateTreeItems(unityPackagePaths, 0));
-            _unityPackageTreeView.Rebuild();
-            _unityPackageTreeView.ExpandAll();
 
             return;
 
-            List<TreeViewItemData<UnityPackageTreeViewItem>> CreateTreeItems(
-                (string[] Segments, int Index)[] packagePaths,
-                int depth)
+            void OnProgressChanged(object? sender, BoothClient.DownloadProgress value)
             {
-                var folders = packagePaths
-                    .Where(packagePath => packagePath.Segments.Length > depth + 1)
-                    .GroupBy(
-                        packagePath => packagePath.Segments[depth],
-                        StringComparer.OrdinalIgnoreCase)
-                    .Select(folder =>
-                    {
-                        var children = folder.ToArray();
-
-                        return new TreeViewItemData<UnityPackageTreeViewItem>(
-                            nextId++,
-                            new UnityPackageTreeViewItem(
-                                folder.Key,
-                                children.Select(packagePath => packagePath.Index).ToArray()),
-                            CreateTreeItems(children, depth + 1));
-                    });
-
-                var files = packagePaths
-                    .Where(packagePath => packagePath.Segments.Length == depth + 1)
-                    .Select(packagePath => new TreeViewItemData<UnityPackageTreeViewItem>(
-                        nextId++,
-                        new UnityPackageTreeViewItem(
-                            packagePath.Segments[depth],
-                            new[] { packagePath.Index })));
-
-                return folders.Concat(files).ToList();
-            }
-        }
-
-        private void OnSaveClicked()
-        {
-            if (Downloadable is not { } downloadable ||
-                _cancellationTokenSource != null)
-            {
-                return;
-            }
-
-            try
-            {
-                var downloadedFile = DownloadCache.Local.GetCacheOrThrow(downloadable);
-                var directory = EditorPrefs.GetString(SaveDirectoryKey, "");
-
-                var path = EditorUtility.SaveFilePanel(
-                    "Save download",
-                    Directory.Exists(directory) ? directory : "",
-                    Downloadable!.Name,
-                    "");
-
-                if (string.IsNullOrEmpty(path))
+                if (this == null || cancellationToken.IsCancellationRequested)
                 {
                     return;
                 }
 
-                EditorPrefs.SetString(
-                    SaveDirectoryKey,
-                    Path.GetDirectoryName(path));
-
-                downloadedFile.CopyTo(path, overwrite: true);
-            }
-            catch (Exception exception)
-            {
-                Debug.LogException(exception);
-
-                EditorUtility.DisplayDialog(
-                    "Save failed",
-                    "Could not save the downloaded file. See the Console for details.",
-                    "OK");
-            }
-            finally
-            {
-                UpdateControls();
-            }
-        }
-
-        private void OnImportButtonClicked()
-        {
-            if (Downloadable is not { } downloadable ||
-                _cancellationTokenSource != null)
-            {
-                return;
-            }
-
-            var unityPackages = _unityPackages
-                .Where(unityPackage => _selectedUnityPackageIndices.Contains(unityPackage.Index))
-                .ToArray();
-
-            try
-            {
-                var downloadedFile = DownloadCache.Local.GetCacheOrThrow(downloadable);
-                
-                using var zipArchive = Path.GetExtension(downloadable.Name).Equals(
-                    ZipExtension,
-                    StringComparison.OrdinalIgnoreCase)
-                    ? ZipFile.OpenRead(downloadedFile.FullName)
-                    : null;
-
-                foreach (var unityPackage in unityPackages)
+                if (value.TotalBytes > 0)
                 {
-                    var temporaryFile = new FileInfo(Path.Combine(
-                        Path.GetTempPath(),
-                        $"dev.konosuke.libooth-{Guid.NewGuid():N}{UnityPackageExtension}"));
+                    var fraction = (double)value.DownloadedBytes / value.TotalBytes;
 
-                    try
-                    {
-                        if (zipArchive == null)
-                        {
-                            downloadedFile.CopyTo(temporaryFile.FullName);
-                        }
-                        else
-                        {
-                            var zipEntry = zipArchive.Entries[unityPackage.Index];
-
-                            if (zipEntry.FullName != unityPackage.Name)
-                            {
-                                throw new InvalidDataException(
-                                    "The cached archive has changed. Reopen this window.");
-                            }
-
-                            zipEntry.ExtractToFile(temporaryFile.FullName);
-                        }
-
-                        ImportAndDeleteUnityPackage(temporaryFile);
-                    }
-                    catch
-                    {
-                        File.Delete(temporaryFile.FullName);
-                        throw;
-                    }
+                    _progressBar.value = (float)(fraction * 100);
+                    _progressTextLabel.text = $"Downloading: {fraction:P0}";
+                }
+                else
+                {
+                    _progressTextLabel.text = $"Downloaded: {value.DownloadedBytes / 1048576d:F1}MB";
                 }
             }
-            catch (Exception exception)
-            {
-                Debug.LogException(exception);
+        }
 
-                EditorUtility.DisplayDialog(
-                    "Import failed",
-                    "Could not import the selected Unity package(s). See the Console for details.",
-                    "OK");
-            }
-            finally
+        private async Task UpdateFileTreeViewAsync(CancellationToken cancellationToken)
+        {
+            var nextId = 0;
+
+            var directory = _extractionDirectory ?? throw new InvalidOperationException("No extraction directory.");
+            var rootItems = await Task.Run(() => CreateTreeItems(directory), cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            _fileTreeView.SetRootItems(rootItems);
+            _fileTreeView.Rebuild();
+            _fileTreeView.ExpandAll();
+
+            if (rootItems.Count > 0)
             {
-                UpdateControls();
+                _fileTreeView.SetSelectionById(rootItems[0].id);
+            }
+
+            _bodyContainer.EnableInClassList("empty", rootItems.Count == 0);
+
+            return;
+
+            List<TreeViewItemData<FileSystemInfo>> CreateTreeItems(DirectoryInfo directoryInfo)
+            {
+                var result = new List<TreeViewItemData<FileSystemInfo>>();
+                var entries = directoryInfo.EnumerateFileSystemInfos()
+                    .OrderBy(entry => entry is FileInfo)
+                    .ThenBy(entry => entry.Name, StringComparer.Ordinal);
+
+                foreach (var entry in entries)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var id = nextId++;
+                    var children = entry is DirectoryInfo subdirectoryInfo ? CreateTreeItems(subdirectoryInfo) : null;
+                    result.Add(new TreeViewItemData<FileSystemInfo>(id, entry, children));
+                }
+
+                return result;
             }
         }
 
-        private void UpdateControls()
+        private void UpdateFooter()
         {
-            if (_saveButton == null ||
-                _unityPackageTreeView == null ||
-                _importButton == null)
+            if (!_createGuiTaskCompletionSource.Task.IsCompleted)
             {
                 return;
             }
 
-            var ready = Downloadable is { } downloadable &&
-                            DownloadCache.Local.IsCached(downloadable.Id) &&
-                            _cancellationTokenSource == null;
-            
-            _saveButton.SetEnabled(ready);
-            _unityPackageTreeView.SetEnabled(ready);
-            _importButton.SetEnabled(
-                ready && _selectedUnityPackageIndices.Count > 0);
+            var isLoaded = _extractionDirectory != null && _cancellationTokenSource == null;
+
+            _saveButton.SetEnabled(isLoaded && SelectedItem != null);
+
+            _fileTreeView.SetEnabled(isLoaded);
+
+            var selectedFileInfo = isLoaded ? SelectedItem as FileInfo : null;
+
+            _importButton.style.display =
+                selectedFileInfo?.Extension?.Equals(UnityPackageExtension, StringComparison.OrdinalIgnoreCase) == true
+                    ? DisplayStyle.Flex
+                    : DisplayStyle.None;
         }
 
-        private void OnEnable()
+        private void ClearExtraction()
         {
-            DownloadCache.Local.Changed += UpdateControls;
-        }
-
-        private void OnFocus()
-        {
-            UpdateControls();
+            var extractionDirectory = _extractionDirectory;
+            _extractionDirectory = null;
+            extractionDirectory?.Delete(recursive: true);
         }
 
         private void OnDisable()
         {
-            DownloadCache.Local.Changed -= UpdateControls;
-            
             _cancellationTokenSource?.Cancel();
-            _guiCreated.TrySetCanceled();
+            _createGuiTaskCompletionSource.TrySetCanceled();
+            ClearExtraction();
         }
 
-        private static List<(string Name, int Index)> FindUnityPackages(
-            FileInfo downloadedFile,
-            string downloadableName,
-            CancellationToken cancellationToken)
+        private void OnSaveClicked()
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var unityPackages = new List<(string Name, int Index)>();
-            var extension = Path.GetExtension(downloadableName);
-
-            if (extension.Equals(
-                    UnityPackageExtension,
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                unityPackages.Add((downloadableName, 0));
-            }
-            else if (extension.Equals(
-                         ZipExtension,
-                         StringComparison.OrdinalIgnoreCase))
-            {
-                using var zipArchive = ZipFile.OpenRead(downloadedFile.FullName);
-
-                for (var index = 0; index < zipArchive.Entries.Count; index++)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-
-                    var zipEntry = zipArchive.Entries[index];
-
-                    if (!string.IsNullOrEmpty(zipEntry.Name) &&
-                        Path.GetExtension(zipEntry.Name).Equals(
-                            UnityPackageExtension,
-                            StringComparison.OrdinalIgnoreCase))
-                    {
-                        unityPackages.Add((zipEntry.FullName, index));
-                    }
-                }
-            }
-
-            return unityPackages;
         }
 
-        private static void ImportAndDeleteUnityPackage(FileInfo file)
+        private void OnImportClicked()
         {
-            var fileName = Path.GetFileNameWithoutExtension(file.Name);
+        }
 
-            AssetDatabase.importPackageCompleted += Cleanup;
-            AssetDatabase.importPackageCancelled += Cleanup;
-            AssetDatabase.importPackageFailed += Failed;
-
-            try
+        private sealed class ArchiveNameEncoding : UTF8Encoding
+        {
+            public ArchiveNameEncoding() : base(false, true)
             {
-                AssetDatabase.ImportPackage(file.FullName, false);
-            }
-            catch
-            {
-                Cleanup(fileName);
-                throw;
             }
 
-            return;
-
-            void Cleanup(string packageName)
+            public override string GetString(byte[] bytes, int index, int count)
             {
-                if (Path.GetFileNameWithoutExtension(packageName) != fileName)
-                {
-                    return;
-                }
-
-                AssetDatabase.importPackageCompleted -= Cleanup;
-                AssetDatabase.importPackageCancelled -= Cleanup;
-                AssetDatabase.importPackageFailed -= Failed;
-
                 try
                 {
-                    file.Delete();
+                    return base.GetString(bytes, index, count);
                 }
-                catch (Exception exception)
+                catch (DecoderFallbackException)
                 {
-                    Debug.LogError(exception);
+                    return GetEncoding(932).GetString(bytes, index, count);
                 }
-            }
-
-            void Failed(string packageName, string error)
-            {
-                if (Path.GetFileNameWithoutExtension(packageName) != fileName)
-                {
-                    return;
-                }
-
-                Debug.LogError($"Unity package import failed: {error}");
-                Cleanup(packageName);
-            }
-        }
-
-        private sealed class UnityPackageTreeViewItem
-        {
-            public string Name { get; }
-            public int[] Indices { get; }
-
-            public UnityPackageTreeViewItem(string name, int[] indices)
-            {
-                Name = name;
-                Indices = indices;
             }
         }
     }

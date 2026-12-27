@@ -10,17 +10,17 @@
         <ui:Label name="progress-text" />
     </ui:VisualElement>
     <ui:VisualElement name="body">
-        <ui:TreeView name="unity-packages" fixed-item-height="26" />
+        <ui:TreeView name="files" fixed-item-height="26" />
         <ui:Label name="placeholder"
-                  text="No Unity packages were found in this download." />
+                  text="This download is empty." />
     </ui:VisualElement>
     <ui:VisualElement name="footer">
         <ui:VisualElement class="footer-actions">
             <ui:Button name="save" text="Save as..." />
+            <ui:Button name="import" text="Import" />
         </ui:VisualElement>
         <ui:VisualElement class="footer-actions">
-            <ui:Button name="cancel" text="Cancel" />
-            <libooth:IconButton name="import" icon="PackagePlus" text="Import" />
+            <ui:Button name="close" text="Done" />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

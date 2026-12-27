@@ -51,37 +51,23 @@
     border-color: var(--unity-colors-default-border);
 }
 
-#body.empty {
-    justify-content: center;
-    align-items: center;
-}
-
-#unity-packages {
+#files {
     flex-grow: 1;
     min-height: 0;
 }
 
-#body.empty > #unity-packages {
+#body.empty > #files {
     display: none;
 }
 
-.unity-package {
+.files-item {
     flex-direction: row;
     flex-grow: 1;
     align-items: center;
     min-width: 0;
 }
 
-.unity-package > Toggle {
-    flex-shrink: 0;
-    margin: 0 6px 0 0;
-}
-
-.unity-package .unity-toggle__checkmark {
-    margin: 0;
-}
-
-.unity-package > Image {
+.files-item > Image {
     flex-shrink: 0;
     width: 16px;
     height: 16px;
@@ -89,10 +75,11 @@
     --unity-image-tint-color: var(--unity-colors-label-text);
 }
 
-.unity-package > Label {
+.files-item > Label {
+    flex-grow: 1;
     flex-shrink: 1;
     min-width: 0;
-    margin: 0;
+    margin-right: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -122,18 +109,10 @@
 }
 
 .footer-actions > .unity-button {
-    padding: 5px 12px;
+    padding: 4px 6px;
 }
 
-#import {
+#close {
     background-color: var(--unity-colors-highlight-background);
-    color: var(--unity-colors-highlight-text-inactive);
-}
-
-#import > .icon {
-    --unity-image-tint-color: var(--unity-colors-highlight-text-inactive);
-}
-
-#import > Label {
     color: var(--unity-colors-highlight-text-inactive);
 }

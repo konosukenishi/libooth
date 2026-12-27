@@ -101,13 +101,27 @@ namespace Libooth.Editor.UI
                 }, TrickleDown.TrickleDown);
 
                 _fileTreeView.selectionChanged += _ => UpdateFooter();
-                
+
                 _fileTreeView.itemsChosen += _ =>
                 {
-                    if (SelectedItem is FileInfo file)
+                    if (_fileTreeView.selectedIndex < 0)
                     {
-                        EditorUtility.OpenWithDefaultApp(file.FullName);
-                    }                        
+                        return;
+                    }
+
+                    var itemId = _fileTreeView.GetIdForIndex(_fileTreeView.selectedIndex);
+                    switch (SelectedItem)
+                    {
+                        case DirectoryInfo when _fileTreeView.IsExpanded(itemId):
+                            _fileTreeView.CollapseItem(itemId, collapseAllChildren: false);
+                            break;
+                        case DirectoryInfo:
+                            _fileTreeView.ExpandItem(itemId);
+                            break;
+                        case FileInfo file:
+                            EditorUtility.OpenWithDefaultApp(file.FullName);
+                            break;
+                    }
                 };
 
                 _fileTreeView.makeItem = () =>

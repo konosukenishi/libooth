@@ -21,9 +21,6 @@ namespace Libooth.Editor.UI
 {
     public sealed class DownloadableWindow : EditorWindow
     {
-        private static readonly char[] InvalidPathSegmentChars =
-            Path.GetInvalidFileNameChars().Union(@"/\:").ToArray();
-
         private const string ZipExtension = ".zip";
         private const string PngExtension = ".png";
         private const string JpgExtension = ".jpg";
@@ -221,7 +218,7 @@ namespace Libooth.Editor.UI
                 var progress = new Progress<BoothClient.DownloadProgress>();
                 progress.ProgressChanged += OnProgressChanged;
 
-                FileInfo? downloadedFile = null;
+                FileInfo? downloadedFile;
 
                 try
                 {
@@ -299,8 +296,7 @@ namespace Libooth.Editor.UI
             {
                 if (this != null &&
                     !cancellationToken.IsCancellationRequested &&
-                    _progressBar != null &&
-                    _progressTextLabel != null)
+                    _createGuiTaskCompletionSource.Task.IsCompletedSuccessfully)
                 {
                     _progressBar.style.display = DisplayStyle.None;
                     _progressTextLabel.text = "Could not download or read this file.";
@@ -411,7 +407,7 @@ namespace Libooth.Editor.UI
             var selectedFileInfo = isLoaded ? SelectedItem as FileInfo : null;
 
             _importButton.style.display =
-                selectedFileInfo?.Extension?.Equals(UnityPackageExtension, StringComparison.OrdinalIgnoreCase) == true
+                selectedFileInfo?.Extension.Equals(UnityPackageExtension, StringComparison.OrdinalIgnoreCase) == true
                     ? DisplayStyle.Flex
                     : DisplayStyle.None;
         }

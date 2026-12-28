@@ -746,6 +746,12 @@ namespace Libooth.Editor.UI
 
             if (isSelectionChanged && userState != null)
             {
+                if (_userStates != null)
+                {
+                    _userStates.Remove(userState);
+                    _userStates.Insert(0, userState);
+                }
+
                 _ = LoginStore.Local.MarkLoginUsedAsync(userState.User.Id);
             }
 

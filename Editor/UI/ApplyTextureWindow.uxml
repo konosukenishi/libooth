@@ -7,7 +7,12 @@
                      type="UnityEngine.Material, UnityEngine.CoreModule"
                      allow-scene-objects="false" />
     <ui:DropdownField name="texture-property" label="Texture Property" />
-    <ui:Slider name="opacity" label="Opacity" high-value="1" value="1" />
+    <ui:Slider
+        name="opacity"
+        label="Opacity"
+        low-value="0"
+        high-value="1"
+        value="1" />
     <ui:Toggle name="overlay" label="Overlay onto existing texture" />
     <ui:VisualElement name="footer">
         <ui:Button name="cancel" text="Cancel" />

@@ -1,0 +1,173 @@
+msgid ""
+msgstr ""
+"Language: ja\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Log in to browse your BOOTH library."
+msgstr "BOOTHのライブラリを表示するにはログインしてください。"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Log in to BOOTH"
+msgstr "BOOTHにログイン"
+
+msgid "No item selected."
+msgstr "アイテムが選択されていません。"
+
+msgid "Downloads"
+msgstr "ダウンロード一覧"
+
+msgid "Description"
+msgstr "説明"
+
+msgid "Loading..."
+msgstr "読み込み中..."
+
+msgid "Select user"
+msgstr "ユーザーを選択"
+
+msgid "Reload"
+msgstr "再読み込み"
+
+msgid "Add user"
+msgstr "ユーザーを追加"
+
+msgid "Log out"
+msgstr "ログアウト"
+
+msgid "Downloadable"
+msgstr "ダウンロードファイル"
+
+msgid "Downloaded"
+msgstr "ダウンロード済み"
+
+msgid "Clear cache"
+msgstr "キャッシュを削除"
+
+msgid "Open"
+msgstr "開く"
+
+msgid "No downloadable files were found."
+msgstr "ダウンロードできるファイルが見つかりませんでした。"
+
+msgid "Login failed"
+msgstr "ログインに失敗しました"
+
+msgid "Could not complete the login. See the Console for details."
+msgstr "ログインを完了できませんでした。詳細はConsoleを確認してください。"
+
+msgid "Logout failed"
+msgstr "ログアウトに失敗しました"
+
+msgid "Could not remove the saved login. See the Console for details."
+msgstr "保存済みのログイン情報を削除できませんでした。詳細はConsoleを確認してください。"
+
+msgid "Loading failed"
+msgstr "読み込みに失敗しました"
+
+msgid "Could not load the saved users. See the Console for details."
+msgstr "保存済みユーザーを読み込めませんでした。詳細はConsoleを確認してください。"
+
+msgid "Open failed"
+msgstr "ファイルを開けませんでした"
+
+msgid "Could not open this file. See the Console for details."
+msgstr "ファイルを開けませんでした。詳細はConsoleを確認してください。"
+
+msgid "Clear cache failed"
+msgstr "キャッシュの削除に失敗しました"
+
+msgid "Could not delete the cached file. See the Console for details."
+msgstr "キャッシュファイルを削除できませんでした。詳細はConsoleを確認してください。"
+
+msgid "This download is empty."
+msgstr "このダウンロードにファイルはありません。"
+
+msgid "Save as..."
+msgstr "名前を付けて保存..."
+
+msgid "Import"
+msgstr "インポート"
+
+msgid "Apply texture"
+msgstr "テクスチャを適用"
+
+msgid "Done"
+msgstr "完了"
+
+msgid "Reading files..."
+msgstr "ファイルを読み込み中..."
+
+msgid "Could not download or read this file."
+msgstr "ファイルをダウンロードまたは読み込みできませんでした。"
+
+msgid "Downloading: {0:P0}"
+msgstr "ダウンロード中: {0:P0}"
+
+msgid "Downloaded: {0:F1}MB"
+msgstr "ダウンロード済み: {0:F1} MB"
+
+msgid "Save folder as"
+msgstr "保存先フォルダーを選択"
+
+msgid "Save file as"
+msgstr "保存先ファイルを選択"
+
+msgid "Choose a new folder name."
+msgstr "新しいフォルダー名を指定してください。"
+
+msgid "Save failed"
+msgstr "保存に失敗しました"
+
+msgid "Could not save this file. See the Console for details."
+msgstr "ファイルを保存できませんでした。詳細はConsoleを確認してください。"
+
+msgid "Import failed"
+msgstr "インポートに失敗しました"
+
+msgid "Could not import this Unity package. See the Console for details."
+msgstr "Unityパッケージをインポートできませんでした。詳細はConsoleを確認してください。"
+
+msgid "Target"
+msgstr "対象"
+
+msgid "Texture Property"
+msgstr "テクスチャプロパティ"
+
+msgid "Opacity"
+msgstr "不透明度"
+
+msgid "Overlay onto existing texture"
+msgstr "既存のテクスチャに重ねる"
+
+msgid "Cancel"
+msgstr "キャンセル"
+
+msgid "Apply"
+msgstr "適用"
+
+msgid "The image data is invalid or unsupported."
+msgstr "画像データが無効か、対応していない形式です。"
+
+msgid "Save and apply texture"
+msgstr "テクスチャを保存して適用"
+
+msgid "Choose where to save the texture."
+msgstr "テクスチャの保存先を選択してください。"
+
+msgid "Could not create the preview."
+msgstr "プレビューを作成できませんでした。"
+
+msgid "Overwrite texture?"
+msgstr "テクスチャを上書きしますか？"
+
+msgid "'{0}' already exists. Replace it?"
+msgstr "'{0}'はすでに存在します。置き換えますか？"
+
+msgid "Replace"
+msgstr "置き換え"
+
+msgid "Assign applied texture"
+msgstr "適用したテクスチャを割り当て"

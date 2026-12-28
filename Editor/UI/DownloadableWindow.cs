@@ -77,6 +77,7 @@ namespace Libooth.Editor.UI
                 }
 
                 uxml.CloneTree(rootVisualElement);
+                rootVisualElement.LocalizeTextElements();
 
                 _thumbnailImage = rootVisualElement.Q<RemoteImage>("thumbnail");
                 _titleLabel = rootVisualElement.Q<Label>("title");
@@ -220,7 +221,7 @@ namespace Libooth.Editor.UI
                 _progressBar.value = 0;
                 _progressBar.style.display = DisplayStyle.Flex;
 
-                _progressTextLabel.text = "Loading...";
+                _progressTextLabel.text = L10n.Tr("Loading...");
 
                 _bodyContainer.style.display = DisplayStyle.None;
 
@@ -247,7 +248,7 @@ namespace Libooth.Editor.UI
 
                 _progressBar.value = 100;
 
-                _progressTextLabel.text = "Reading files...";
+                _progressTextLabel.text = L10n.Tr("Reading files...");
 
                 extractionDirectory = Directory.CreateDirectory(FileUtil.GetUniqueTempPathInProject());
 
@@ -312,7 +313,7 @@ namespace Libooth.Editor.UI
                     _createGuiTaskCompletionSource.Task.IsCompletedSuccessfully)
                 {
                     _progressBar.style.display = DisplayStyle.None;
-                    _progressTextLabel.text = "Could not download or read this file.";
+                    _progressTextLabel.text = L10n.Tr("Could not download or read this file.");
                 }
 
                 Debug.LogException(exception);
@@ -354,11 +355,13 @@ namespace Libooth.Editor.UI
                     var fraction = (double)value.DownloadedBytes / value.TotalBytes;
 
                     _progressBar.value = (float)(fraction * 100);
-                    _progressTextLabel.text = $"Downloading: {fraction:P0}";
+                    _progressTextLabel.text = string.Format(
+                        L10n.Tr("Downloading: {0:P0}"), fraction);
                 }
                 else
                 {
-                    _progressTextLabel.text = $"Downloaded: {value.DownloadedBytes / 1048576d:F1}MB";
+                    _progressTextLabel.text = string.Format(
+                        L10n.Tr("Downloaded: {0:F1}MB"), value.DownloadedBytes / 1048576d);
                 }
             }
         }
@@ -423,7 +426,7 @@ namespace Libooth.Editor.UI
                 selectedFileInfo?.Extension.Equals(UnityPackageExtension, StringComparison.OrdinalIgnoreCase) == true
                     ? DisplayStyle.Flex
                     : DisplayStyle.None;
-            
+
             _applyTextureButton.style.display = selectedFileInfo != null && IsImage(selectedFileInfo.Name)
                 ? DisplayStyle.Flex
                 : DisplayStyle.None;
@@ -454,8 +457,8 @@ namespace Libooth.Editor.UI
             var initialDirectory = Directory.Exists(previousDirectory) ? previousDirectory : "";
 
             var destination = fileSystemInfo is DirectoryInfo
-                ? EditorUtility.SaveFolderPanel("Save folder as", initialDirectory, fileSystemInfo.Name)
-                : EditorUtility.SaveFilePanel("Save file as", initialDirectory, fileSystemInfo.Name, "");
+                ? EditorUtility.SaveFolderPanel(L10n.Tr("Save folder as"), initialDirectory, fileSystemInfo.Name)
+                : EditorUtility.SaveFilePanel(L10n.Tr("Save file as"), initialDirectory, fileSystemInfo.Name, "");
 
             if (string.IsNullOrEmpty(destination)) return;
 
@@ -465,7 +468,7 @@ namespace Libooth.Editor.UI
                 {
                     if (Directory.Exists(destination) || File.Exists(destination))
                     {
-                        throw new IOException("Choose a new folder name.");
+                        throw new IOException(L10n.Tr("Choose a new folder name."));
                     }
 
                     FileUtil.CopyFileOrDirectory(fileSystemInfo.FullName, destination);
@@ -480,7 +483,10 @@ namespace Libooth.Editor.UI
             catch (Exception exception)
             {
                 Debug.LogException(exception);
-                EditorUtility.DisplayDialog("Save failed", exception.Message, "OK");
+                EditorUtility.DisplayDialog(
+                    L10n.Tr("Save failed"),
+                    L10n.Tr("Could not save this file. See the Console for details."),
+                    L10n.Tr("OK"));
             }
         }
 
@@ -500,9 +506,9 @@ namespace Libooth.Editor.UI
             {
                 Debug.LogException(exception);
                 EditorUtility.DisplayDialog(
-                    "Import failed",
-                    "Could not import this Unity package. See the Console for details.",
-                    "OK");
+                    L10n.Tr("Import failed"),
+                    L10n.Tr("Could not import this Unity package. See the Console for details."),
+                    L10n.Tr("OK"));
             }
         }
 

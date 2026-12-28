@@ -108,9 +108,9 @@ namespace Libooth.Editor.UI
                 Debug.LogException(exception);
 
                 EditorUtility.DisplayDialog(
-                    "Login failed",
-                    "Could not complete the login. See the Console for details.",
-                    "OK");
+                    L10n.Tr("Login failed"),
+                    L10n.Tr("Could not complete the login. See the Console for details."),
+                    L10n.Tr("OK"));
             }
         }
 
@@ -162,9 +162,9 @@ namespace Libooth.Editor.UI
                 Debug.LogException(exception);
 
                 EditorUtility.DisplayDialog(
-                    "Logout failed",
-                    "Could not remove the saved login. See the Console for details.",
-                    "OK");
+                    L10n.Tr("Logout failed"),
+                    L10n.Tr("Could not remove the saved login. See the Console for details."),
+                    L10n.Tr("OK"));
             }
             finally
             {
@@ -258,6 +258,7 @@ namespace Libooth.Editor.UI
             }
 
             uxml.CloneTree(rootVisualElement);
+            rootVisualElement.LocalizeTextElements();
 
             _loginContainer = rootVisualElement.Q<VisualElement>("login");
             _loginButton = rootVisualElement.Q<Button>("login-button");
@@ -293,7 +294,7 @@ namespace Libooth.Editor.UI
                 var loadingIndicator = new VisualElement();
                 loadingIndicator.AddToClassList("loading-indicator");
                 loadingIndicator.Add(new LoadingSpinner { name = "loading-icon" });
-                loadingIndicator.Add(new Label("Loading..."));
+                loadingIndicator.Add(new Label(L10n.Tr("Loading...")));
                 itemContainer.Add(loadingIndicator);
 
                 return itemContainer;
@@ -374,9 +375,9 @@ namespace Libooth.Editor.UI
                     Debug.LogException(exception);
 
                     EditorUtility.DisplayDialog(
-                        "Loading failed",
-                        "Could not load the saved users. See the Console for details.",
-                        "OK");
+                        L10n.Tr("Loading failed"),
+                        L10n.Tr("Could not load the saved users. See the Console for details."),
+                        L10n.Tr("OK"));
                 }
             }
         }
@@ -482,9 +483,9 @@ namespace Libooth.Editor.UI
                 Debug.LogException(exception);
 
                 EditorUtility.DisplayDialog(
-                    "Open failed",
-                    "Could not open this file. See the Console for details.",
-                    "OK");
+                    L10n.Tr("Open failed"),
+                    L10n.Tr("Could not open this file. See the Console for details."),
+                    L10n.Tr("OK"));
             }
         }
 
@@ -497,7 +498,7 @@ namespace Libooth.Editor.UI
                 ? DisplayStyle.None
                 : DisplayStyle.Flex;
 
-            _userNameLabel.text = selectedUser?.Name ?? "Select user";
+            _userNameLabel.text = selectedUser?.Name ?? L10n.Tr("Select user");
 
             var dropdownMenu = _userToolbarMenu.menu;
 
@@ -522,7 +523,7 @@ namespace Libooth.Editor.UI
             }
 
             dropdownMenu.AppendAction(
-                "Reload",
+                L10n.Tr("Reload"),
                 action =>
                 {
                     if (_selectedUserState is { } userState)
@@ -538,11 +539,11 @@ namespace Libooth.Editor.UI
             dropdownMenu.AppendSeparator();
 
             dropdownMenu.AppendAction(
-                "Add user",
+                L10n.Tr("Add user"),
                 action => { _ = OnLoginButtonClickedAsync(); });
 
             dropdownMenu.AppendAction(
-                "Log out",
+                L10n.Tr("Log out"),
                 action => { _ = OnLogoutButtonClickedAsync(); },
                 _ => _selectedUserState == null
                     ? DropdownMenuAction.Status.Disabled
@@ -615,7 +616,7 @@ namespace Libooth.Editor.UI
                         var variationFoldout = new Foldout
                         {
                             text = string.IsNullOrWhiteSpace(variation.Name)
-                                ? "Downloadable"
+                                ? L10n.Tr("Downloadable")
                                 : variation.Name,
                             value = true
                         };
@@ -641,7 +642,7 @@ namespace Libooth.Editor.UI
                             var cachedIconImage = new Image
                             {
                                 image = cachedIcon,
-                                tooltip = "Downloaded",
+                                tooltip = L10n.Tr("Downloaded"),
                                 scaleMode = ScaleMode.ScaleToFit,
                                 pickingMode = PickingMode.Ignore
                             };
@@ -658,20 +659,20 @@ namespace Libooth.Editor.UI
                                     Debug.LogException(exception);
 
                                     EditorUtility.DisplayDialog(
-                                        "Clear cache failed",
-                                        "Could not delete the cached file. See the Console for details.",
-                                        "OK");
+                                        L10n.Tr("Clear cache failed"),
+                                        L10n.Tr("Could not delete the cached file. See the Console for details."),
+                                        L10n.Tr("OK"));
                                 }
                             })
                             {
-                                text = "Clear cache"
+                                text = L10n.Tr("Clear cache")
                             };
                             clearButton.AddToClassList("clear-cache-button");
 
                             var openButton = new IconButton(() => { _ = OnOpenButtonClickedAsync(downloadable); })
                             {
                                 icon = IconButton.Icon.PackageOpen,
-                                text = "Open"
+                                text = L10n.Tr("Open")
                             };
                             openButton.AddToClassList("open-button");
 
@@ -689,7 +690,7 @@ namespace Libooth.Editor.UI
                     if (_bodyScrollView.contentContainer.childCount == 0)
                     {
                         _bodyScrollView.Add(new Label(
-                            "No downloadable files were found."));
+                            L10n.Tr("No downloadable files were found.")));
                     }
 
                     break;

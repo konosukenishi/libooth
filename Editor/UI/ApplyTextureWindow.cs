@@ -140,6 +140,7 @@ namespace Libooth.Editor.UI
             }
 
             uxml.CloneTree(rootVisualElement);
+            rootVisualElement.LocalizeTextElements();
 
             _previewImage = rootVisualElement.Q<Image>("preview");
             _materialField = rootVisualElement.Q<ObjectField>("material");
@@ -220,7 +221,7 @@ namespace Libooth.Editor.UI
                 _previewTexture = null;
 
                 _previewImage.image = null;
-                _previewImage.tooltip = exception.Message;
+                _previewImage.tooltip = L10n.Tr("Could not create the preview.");
 
                 Debug.LogException(exception);
             }
@@ -426,10 +427,10 @@ namespace Libooth.Editor.UI
 
             var suggestedOutputPath = GetSuggestedOutputPath();
             var outputPath = EditorUtility.SaveFilePanelInProject(
-                "Save and apply texture",
+                L10n.Tr("Save and apply texture"),
                 suggestedOutputPath != null ? Path.GetFileNameWithoutExtension(suggestedOutputPath) : string.Empty,
                 "png",
-                "Choose where to save the texture.",
+                L10n.Tr("Choose where to save the texture."),
                 suggestedOutputPath != null ? Path.GetDirectoryName(suggestedOutputPath) : string.Empty);
 
             if (string.IsNullOrEmpty(outputPath))
@@ -439,10 +440,10 @@ namespace Libooth.Editor.UI
 
             if (File.Exists(outputPath) &&
                 !EditorUtility.DisplayDialog(
-                    "Overwrite texture?",
-                    $"'{outputPath}' already exists. Replace it?",
-                    "Replace",
-                    "Cancel"))
+                    L10n.Tr("Overwrite texture?"),
+                    string.Format(L10n.Tr("'{0}' already exists. Replace it?"), outputPath),
+                    L10n.Tr("Replace"),
+                    L10n.Tr("Cancel")))
             {
                 return;
             }
@@ -493,7 +494,7 @@ namespace Libooth.Editor.UI
 
             AssetDatabase.ImportAsset(outputPath, ImportAssetOptions.ForceUpdate);
             var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(outputPath);
-            Undo.RecordObject(Material!, "Assign applied texture");
+            Undo.RecordObject(Material!, L10n.Tr("Assign applied texture"));
             Material!.SetTexture(textureProperty, texture);
             EditorUtility.SetDirty(Material);
             AssetDatabase.SaveAssets();

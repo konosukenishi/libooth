@@ -2,13 +2,32 @@
          xmlns:uie="UnityEditor.UIElements">
     <ui:Style src="ApplyTextureWindow.uss" />
     <ui:Image name="preview" />
-    <uie:ObjectField name="material"
-                     label="Target"
-                     type="UnityEngine.Material, UnityEngine.CoreModule"
-                     allow-scene-objects="false" />
-    <ui:DropdownField name="texture-property" label="Texture Property" />
-    <ui:Slider name="opacity" label="Opacity" high-value="1" />
-    <ui:Toggle name="overlay" label="Overlay onto existing texture" />
+    <ui:VisualElement class="field-row">
+        <ui:Label class="field-label" text="Target" />
+        <ui:VisualElement class="field-control">
+            <uie:ObjectField name="material"
+                             type="UnityEngine.Material, UnityEngine.CoreModule"
+                             allow-scene-objects="false" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement class="field-row">
+        <ui:Label class="field-label" text="Texture Property" />
+        <ui:VisualElement class="field-control">
+            <ui:DropdownField name="texture-property" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement class="field-row">
+        <ui:Label class="field-label" text="Opacity" />
+        <ui:VisualElement class="field-control">
+            <ui:Slider name="opacity" high-value="1" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement class="field-row">
+        <ui:Label class="field-label" text="Overlay onto existing texture" />
+        <ui:VisualElement class="field-control overlay-control">
+            <ui:Toggle name="overlay" />
+        </ui:VisualElement>
+    </ui:VisualElement>
     <ui:VisualElement name="footer">
         <ui:Button name="cancel" text="Cancel" />
         <ui:Button name="apply" text="Apply" />

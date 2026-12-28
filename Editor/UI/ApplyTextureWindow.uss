@@ -1,18 +1,42 @@
 #preview {
     flex-shrink: 0;
     height: 300px;
+    margin-left: 8px;
+    margin-right: 8px;
     margin-bottom: 12px;
     background-color: rgb(41, 41, 41);
     border-width: 1px;
     border-color: var(--unity-colors-default-border);
 }
 
-#material,
-#texture-property,
-#opacity,
-#overlay {
+.field-row {
+    flex-direction: row;
+    align-items: center;
     flex-shrink: 0;
+    margin-left: 8px;
+    margin-right: 8px;
     margin-bottom: 4px;
+}
+
+.field-label {
+    width: 48%;
+    flex-shrink: 0;
+}
+
+.field-control {
+    flex-grow: 1;
+    min-width: 0;
+}
+
+.field-control > #material,
+.field-control > #texture-property,
+.field-control > #opacity {
+    width: 100%;
+}
+
+.overlay-control {
+    flex-direction: row;
+    justify-content: flex-end;
 }
 
 #footer {
@@ -20,7 +44,7 @@
     flex-direction: row;
     align-items: flex-end;
     justify-content: flex-end;
-    padding: 12px 8px 8px 0;
+    padding: 12px 8px 8px;
 }
 
 #footer > .unity-button {

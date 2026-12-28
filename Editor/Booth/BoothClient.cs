@@ -22,6 +22,9 @@ namespace Libooth.Editor.Booth
         public BoothClient(HttpClient httpClient)
         {
             _httpClient = httpClient;
+
+            _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(
+                "Libooth (+https://github.com/konosukenishi/libooth; me@konosuke.dev)");
         }
 
         public async Task<User> GetCurrentUserAsync(

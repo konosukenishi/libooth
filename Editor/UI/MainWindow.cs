@@ -569,7 +569,8 @@ namespace Libooth.Editor.UI
 
             _visibleItems.Clear();
             _visibleItems.AddRange(items.Where(item =>
-                item.Name.IndexOf(searchQuery, StringComparison.OrdinalIgnoreCase) >= 0));
+                item.Name.IndexOf(searchQuery, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                item.Shop.Name.IndexOf(searchQuery, StringComparison.OrdinalIgnoreCase) >= 0));
 
             if (isLoading)
             {

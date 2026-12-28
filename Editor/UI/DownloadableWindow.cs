@@ -45,6 +45,7 @@ namespace Libooth.Editor.UI
         private TreeView _fileTreeView = null!;
         private Button _saveButton = null!;
         private Button _importButton = null!;
+        private Button _applyTextureButton = null!;
         private Button _closeButton = null!;
 
         private FileSystemInfo? SelectedItem => _fileTreeView.selectedItem as FileSystemInfo;
@@ -53,6 +54,15 @@ namespace Libooth.Editor.UI
         private CancellationTokenSource? _cancellationTokenSource;
 
         private readonly TaskCompletionSource<bool> _createGuiTaskCompletionSource = new();
+
+        private static bool IsImage(string fileName)
+        {
+            var extension = Path.GetExtension(fileName);
+
+            return extension.Equals(PngExtension, StringComparison.OrdinalIgnoreCase) ||
+                   extension.Equals(JpgExtension, StringComparison.OrdinalIgnoreCase) ||
+                   extension.Equals(JpegExtension, StringComparison.OrdinalIgnoreCase);
+        }
 
         public void CreateGUI()
         {
@@ -77,6 +87,7 @@ namespace Libooth.Editor.UI
                 _fileTreeView = rootVisualElement.Q<TreeView>("files");
                 _saveButton = rootVisualElement.Q<Button>("save");
                 _importButton = rootVisualElement.Q<Button>("import");
+                _applyTextureButton = rootVisualElement.Q<Button>("apply-texture");
                 _closeButton = rootVisualElement.Q<Button>("close");
 
                 rootVisualElement.RegisterCallback<KeyDownEvent>(evt =>
@@ -155,9 +166,11 @@ namespace Libooth.Editor.UI
                     element.Q<Label>().text = fileSystemInfo.Name;
                 };
 
-                _saveButton.clicked += OnSaveClicked;
+                _saveButton.clicked += OnSaveButtonClicked;
 
-                _importButton.clicked += OnImportClicked;
+                _importButton.clicked += OnImportButtonClicked;
+
+                _applyTextureButton.clicked += OnApplyTextureButtonClicked;
 
                 _closeButton.clicked += Close;
 
@@ -410,6 +423,10 @@ namespace Libooth.Editor.UI
                 selectedFileInfo?.Extension.Equals(UnityPackageExtension, StringComparison.OrdinalIgnoreCase) == true
                     ? DisplayStyle.Flex
                     : DisplayStyle.None;
+            
+            _applyTextureButton.style.display = selectedFileInfo != null && IsImage(selectedFileInfo.Name)
+                ? DisplayStyle.Flex
+                : DisplayStyle.None;
         }
 
         private void ClearExtraction()
@@ -426,7 +443,7 @@ namespace Libooth.Editor.UI
             ClearExtraction();
         }
 
-        private void OnSaveClicked()
+        private void OnSaveButtonClicked()
         {
             if (SelectedItem is not { } fileSystemInfo)
             {
@@ -467,7 +484,7 @@ namespace Libooth.Editor.UI
             }
         }
 
-        private void OnImportClicked()
+        private void OnImportButtonClicked()
         {
             if (SelectedItem is not FileInfo fileInfo ||
                 !fileInfo.Extension.Equals(UnityPackageExtension, StringComparison.OrdinalIgnoreCase))
@@ -487,6 +504,25 @@ namespace Libooth.Editor.UI
                     "Could not import this Unity package. See the Console for details.",
                     "OK");
             }
+        }
+
+        private void OnApplyTextureButtonClicked()
+        {
+            if (SelectedItem is not FileInfo fileInfo || !IsImage(fileInfo.Name))
+            {
+                return;
+            }
+
+            var window = CreateInstance<ApplyTextureWindow>();
+
+            window.LoadDownloaded(File.ReadAllBytes(fileInfo.FullName), fileInfo.Name);
+
+            window.ShowUtility();
+            window.position = new Rect(
+                window.position.x,
+                window.position.y,
+                400,
+                480);
         }
 
         private sealed class ArchiveNameEncoding : UTF8Encoding

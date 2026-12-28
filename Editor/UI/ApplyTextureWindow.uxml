@@ -1,0 +1,16 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:uie="UnityEditor.UIElements">
+    <ui:Style src="ApplyTextureWindow.uss" />
+    <ui:Image name="preview" />
+    <uie:ObjectField name="material"
+                     label="Target"
+                     type="UnityEngine.Material, UnityEngine.CoreModule"
+                     allow-scene-objects="false" />
+    <ui:DropdownField name="texture-property" label="Texture Property" />
+    <ui:Slider name="opacity" label="Opacity" high-value="1" value="1" />
+    <ui:Toggle name="overlay" label="Overlay onto existing texture" />
+    <ui:VisualElement name="footer">
+        <ui:Button name="cancel" text="Cancel" />
+        <ui:Button name="apply" text="Apply" />
+    </ui:VisualElement>
+</ui:UXML>

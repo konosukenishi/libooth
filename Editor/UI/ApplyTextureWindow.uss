@@ -1,0 +1,37 @@
+#preview {
+    flex-shrink: 0;
+    height: 300px;
+    margin-bottom: 12px;
+    background-color: rgb(41, 41, 41);
+    border-width: 1px;
+    border-color: var(--unity-colors-default-border);
+}
+
+#material,
+#texture-property,
+#opacity,
+#overlay {
+    flex-shrink: 0;
+    margin-bottom: 4px;
+}
+
+#footer {
+    flex-grow: 1;
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 12px 8px 8px 0;
+}
+
+#footer > .unity-button {
+    padding: 4px 6px;
+}
+
+#footer > #cancel {
+    margin-right: 4px;
+}
+
+#footer > #apply {
+    background-color: var(--unity-colors-highlight-background);
+    color: var(--unity-colors-highlight-text-inactive);
+}

@@ -41,6 +41,9 @@ namespace Libooth.Editor.UI
         private AmbientBackground _ambientBackground = null!;
         private RemoteImage _coverImage = null!;
         private Label _titleLabel = null!;
+        private VisualElement _shopContainer = null!;
+        private RemoteImage _shopIconImage = null!;
+        private Label _shopNameLabel = null!;
         private ToolbarToggle _downloadablesTab = null!;
         private ToolbarToggle _descriptionTab = null!;
         private ScrollView _bodyScrollView = null!;
@@ -272,6 +275,9 @@ namespace Libooth.Editor.UI
             _ambientBackground = rootVisualElement.Q<AmbientBackground>("glow");
             _coverImage = rootVisualElement.Q<RemoteImage>("cover");
             _titleLabel = rootVisualElement.Q<Label>("title");
+            _shopContainer = rootVisualElement.Q<VisualElement>("shop");
+            _shopIconImage = rootVisualElement.Q<RemoteImage>("shop-icon");
+            _shopNameLabel = rootVisualElement.Q<Label>("shop-name");
             _downloadablesTab = rootVisualElement.Q<ToolbarToggle>("downloadables-tab");
             _descriptionTab = rootVisualElement.Q<ToolbarToggle>("description-tab");
             _bodyScrollView = rootVisualElement.Q<ScrollView>("body");
@@ -310,10 +316,7 @@ namespace Libooth.Editor.UI
                 element.tooltip = item?.Name ?? "";
             };
 
-            _itemListView.unbindItem = (element, _) =>
-            {
-                element.Q<LoadingSpinner>().IsSpinning = false;
-            };
+            _itemListView.unbindItem = (element, _) => { element.Q<LoadingSpinner>().IsSpinning = false; };
 
             _itemListView.selectionChanged += selection =>
             {
@@ -334,6 +337,14 @@ namespace Libooth.Editor.UI
                 if (_selectedItem is { } item)
                 {
                     Application.OpenURL(item.Url.AbsoluteUri);
+                }
+            }));
+
+            _shopNameLabel.AddManipulator(new Clickable(() =>
+            {
+                if (_selectedItem?.Shop.Url is { } shopUrl)
+                {
+                    Application.OpenURL(shopUrl.AbsoluteUri);
                 }
             }));
 
@@ -771,8 +782,21 @@ namespace Libooth.Editor.UI
             _contentContainer.EnableInClassList("empty", item == null);
 
             _coverImage.Source = item?.ThumbnailUrl;
+
             _titleLabel.text = item?.Name ?? "";
             _titleLabel.tooltip = item?.Url.AbsoluteUri ?? "";
+
+            _shopContainer.style.display = string.IsNullOrWhiteSpace(item?.Shop.Name)
+                ? DisplayStyle.None
+                : DisplayStyle.Flex;
+
+            _shopNameLabel.text = item?.Shop.Name;
+            _shopNameLabel.EnableInClassList("link", item?.Shop.Url != null);
+
+            _shopIconImage.Source = item?.Shop.IconUrl;
+            _shopIconImage.style.display = item?.Shop.IconUrl == null
+                ? DisplayStyle.None
+                : DisplayStyle.Flex;
 
             UpdateBodyScrollView();
         }
@@ -936,6 +960,7 @@ namespace Libooth.Editor.UI
                                         item.Description,
                                         item.Url,
                                         item.ThumbnailUrl,
+                                        item.Shop,
                                         variation);
                                 })
                                 .ToArray();

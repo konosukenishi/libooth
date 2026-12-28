@@ -11,6 +11,7 @@ namespace Libooth.Editor.Booth
         string Description,
         Uri Url,
         Uri ThumbnailUrl,
+        Shop Shop,
         IReadOnlyList<Variation> Variations)
     {
         public string Id { get; } = Id;
@@ -18,6 +19,7 @@ namespace Libooth.Editor.Booth
         public string Description { get; } = Description;
         public Uri Url { get; } = Url;
         public Uri ThumbnailUrl { get; } = ThumbnailUrl;
+        public Shop Shop { get; } = Shop;
         public IReadOnlyList<Variation> Variations { get; } = Variations;
     }
 }

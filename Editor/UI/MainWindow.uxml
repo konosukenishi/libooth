@@ -27,6 +27,11 @@
                 <libooth:RemoteImage name="cover" />
                 <ui:VisualElement name="heading">
                     <ui:Label name="title" enable-rich-text="false" />
+                    <ui:VisualElement name="shop">
+                        <ui:Label name="shop-by" text="by" />
+                        <libooth:RemoteImage name="shop-icon" />
+                        <ui:Label name="shop-name" enable-rich-text="false" />
+                    </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
             <uie:Toolbar name="tabs">

@@ -20,7 +20,7 @@ msgid "Downloads"
 msgstr "ダウンロード一覧"
 
 msgid "Description"
-msgstr "説明"
+msgstr "商品説明"
 
 msgid "Loading..."
 msgstr "読み込み中..."

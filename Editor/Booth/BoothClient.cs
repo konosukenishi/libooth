@@ -274,6 +274,20 @@ namespace Libooth.Editor.Booth
             var thumbnailNode = documentNode.SelectSingleNodeOrThrow(
                 "//meta[@property='og:image']");
 
+            var shopLinkNode = itemNode.SelectSingleNodeOrThrow(
+                ".//header//a[@data-product-list='from market_show via market_item_detail to shop_index']");
+
+            var shopNameNode = shopLinkNode.SelectSingleNodeOrThrow("./span");
+
+            var shopIconNode = shopLinkNode.SelectSingleNode("./img[@src]");
+
+            var shop = new Shop(
+                NormalizeText(shopNameNode.InnerText),
+                shopIconNode == null
+                    ? null
+                    : new Uri(itemUrl, shopIconNode.GetDecodedAttributeValue("src")),
+                new Uri(itemUrl, shopLinkNode.GetDecodedAttributeValue("href")));
+
             var variationsNode = itemNode.SelectSingleNodeOrThrow(
                 ".//*[@id='variations']");
 
@@ -400,6 +414,7 @@ namespace Libooth.Editor.Booth
                             .Select(node => HtmlEntity.DeEntitize(node.InnerText).Trim()))),
                 itemUrl,
                 new Uri(itemUrl, thumbnailNode.GetDecodedAttributeValue("content")),
+                shop,
                 variations.ToArray());
         }
 

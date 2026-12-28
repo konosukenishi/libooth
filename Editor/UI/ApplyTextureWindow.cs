@@ -166,6 +166,8 @@ namespace Libooth.Editor.UI
                 _isPreviewUpdatePending = true;
                 SchedulePreviewUpdate();
             });
+            
+            _opacitySlider.SetValueWithoutNotify(1f);
 
             _opacitySlider.RegisterValueChangedCallback(_ =>
             {

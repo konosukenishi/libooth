@@ -49,7 +49,7 @@ namespace Libooth.Editor.UI
         private Item? _selectedItem;
         private ContentTab _selectedContentTab;
 
-        private readonly List<Item> _visibleItems = new();
+        private readonly List<Item?> _visibleItems = new();
 
         [MenuItem("Tools/Libooth")]
         private static void ShowWindow()
@@ -312,7 +312,6 @@ namespace Libooth.Editor.UI
 
             _itemListView.unbindItem = (element, _) =>
             {
-                element.Q<RemoteImage>("thumbnail").Source = null;
                 element.Q<LoadingSpinner>().IsSpinning = false;
             };
 
@@ -557,29 +556,35 @@ namespace Libooth.Editor.UI
             var items = _selectedUserState?.Items ?? Array.Empty<Item>();
             var isLoading = _selectedUserState?.IsLoading == true;
 
-            _itemListView.SetSelectionWithoutNotify(Array.Empty<int>());
-
             _visibleItems.Clear();
             _visibleItems.AddRange(items.Where(item =>
                 item.Name.IndexOf(searchQuery, StringComparison.OrdinalIgnoreCase) >= 0));
 
-            if (!isLoading && ReferenceEquals(_itemListView.itemsSource, _visibleItems))
+            if (isLoading)
             {
-                _itemListView.RefreshItems();
+                _visibleItems.Add(null);
+            }
+
+            if (!ReferenceEquals(_itemListView.itemsSource, _visibleItems))
+            {
+                _itemListView.itemsSource = _visibleItems;
             }
             else
             {
-                _itemListView.itemsSource = isLoading
-                    ? _visibleItems.Append(null).ToArray()
-                    : _visibleItems;
+                _itemListView.RefreshItems();
             }
 
             var selectedItemIndex = _visibleItems.FindIndex(item =>
-                item.Id == selectedItemId);
+                item?.Id == selectedItemId);
 
-            if (selectedItemIndex >= 0)
+            switch (selectedItemIndex)
             {
-                _itemListView.SetSelectionWithoutNotify(new[] { selectedItemIndex });
+                case >= 0 when _itemListView.selectedIndex != selectedItemIndex:
+                    _itemListView.SetSelectionWithoutNotify(new[] { selectedItemIndex });
+                    break;
+                case < 0 when _itemListView.selectedIndex >= 0:
+                    _itemListView.SetSelectionWithoutNotify(Array.Empty<int>());
+                    break;
             }
 
             var selectedItem = selectedItemIndex >= 0

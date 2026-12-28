@@ -29,11 +29,13 @@ namespace Libooth.Editor.UI
                     Icon.CircleCheck => "circle-check.png",
                     Icon.Download => "download.png",
                     Icon.Folder => "folder.png",
+                    Icon.FolderOutput => "folder-output.png",
                     Icon.Image => "image.png",
                     Icon.LogIn => "log-in.png",
                     Icon.Package => "package.png",
                     Icon.PackageOpen => "package-open.png",
                     Icon.PackagePlus => "package-plus.png",
+                    Icon.Paintbrush => "paintbrush.png",
                     _ => throw new ArgumentOutOfRangeException(
                         nameof(icon), icon, null)
                 };
@@ -90,6 +92,17 @@ namespace Libooth.Editor.UI
 
             Add(_iconImage);
             Add(_textLabel);
+
+            RegisterCallback<AttachToPanelEvent>(_ => schedule.Execute(UpdateIconTint));
+            RegisterCallback<CustomStyleResolvedEvent>(_ => UpdateIconTint());
+        }
+
+        private void UpdateIconTint()
+        {
+            if (panel != null)
+            {
+                _iconImage.tintColor = _textLabel.resolvedStyle.color;
+            }
         }
 
         public enum Icon
@@ -97,11 +110,13 @@ namespace Libooth.Editor.UI
             CircleCheck,
             Download,
             Folder,
+            FolderOutput,
             Image,
             LogIn,
             Package,
             PackageOpen,
-            PackagePlus
+            PackagePlus,
+            Paintbrush
         }
 
         public new class UxmlFactory : UxmlFactory<IconButton, UxmlTraits>

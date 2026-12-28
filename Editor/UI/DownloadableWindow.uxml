@@ -16,9 +16,9 @@
     </ui:VisualElement>
     <ui:VisualElement name="footer">
         <ui:VisualElement class="footer-actions">
-            <ui:Button name="save" text="Save as..." />
-            <ui:Button name="import" text="Import" />
-            <ui:Button name="apply-texture" text="Apply texture" />
+            <libooth:IconButton name="save" icon="FolderOutput" text="Save as..." />
+            <libooth:IconButton name="import" icon="PackagePlus" text="Import" />
+            <libooth:IconButton name="apply-texture" icon="Paintbrush" text="Apply texture" />
         </ui:VisualElement>
         <ui:VisualElement class="footer-actions">
             <ui:Button name="close" text="Done" />

@@ -15,10 +15,6 @@
     color: var(--unity-colors-highlight-text-inactive);
 }
 
-#login-button > .icon {
-    --unity-image-tint-color: var(--unity-colors-highlight-text-inactive);
-}
-
 #layout {
     display: none;
     flex-grow: 1;
@@ -300,10 +296,6 @@
 .open-button {
     background-color: var(--unity-colors-highlight-background);
     color: var(--unity-colors-highlight-text-inactive);
-}
-
-.open-button > .icon {
-    --unity-image-tint-color: var(--unity-colors-highlight-text-inactive);
 }
 
 .description {

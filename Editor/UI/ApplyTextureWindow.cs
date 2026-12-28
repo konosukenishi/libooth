@@ -193,6 +193,8 @@ namespace Libooth.Editor.UI
 
         public void LoadDownloaded(byte[] bytes, string fileName)
         {
+            titleContent = new GUIContent(fileName);
+            
             _downloadedBytes = bytes;
             _downloadedFileName = fileName;
         }

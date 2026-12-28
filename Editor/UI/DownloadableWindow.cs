@@ -519,8 +519,8 @@ namespace Libooth.Editor.UI
 
             window.ShowUtility();
             window.position = new Rect(
-                window.position.x,
-                window.position.y,
+                position.center.x - 200f,
+                position.center.y - 240f,
                 400,
                 480);
         }

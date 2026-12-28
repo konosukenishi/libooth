@@ -12,6 +12,8 @@ namespace Libooth.Editor.UI
 {
     public sealed class ApplyTextureWindow : EditorWindow
     {
+        public string? DownloadedFilePath { get; private set; }
+        
         private Material? Material => _materialField.value as Material;
 
         [SerializeField] private VisualTreeAsset? uxml;
@@ -194,12 +196,13 @@ namespace Libooth.Editor.UI
             UpdateFooter();
         }
 
-        public void LoadDownloaded(byte[] bytes, string fileName)
+        public void LoadDownloaded(string filePath, string fileName, byte[] bytes)
         {
             titleContent = new GUIContent(fileName);
             
-            _downloadedBytes = bytes;
+            DownloadedFilePath = filePath;
             _downloadedFileName = fileName;
+            _downloadedBytes = bytes;
         }
 
         private void UpdatePreviewImage()

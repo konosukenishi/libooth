@@ -519,9 +519,18 @@ namespace Libooth.Editor.UI
                 return;
             }
 
+            var existingWindow = Resources.FindObjectsOfTypeAll<ApplyTextureWindow>()
+                .FirstOrDefault(window => window.DownloadedFilePath == fileInfo.FullName);
+
+            if (existingWindow != null)
+            {
+                existingWindow.Focus();
+                return;
+            }
+
             var window = CreateInstance<ApplyTextureWindow>();
 
-            window.LoadDownloaded(File.ReadAllBytes(fileInfo.FullName), fileInfo.Name);
+            window.LoadDownloaded(fileInfo.FullName, fileInfo.Name, File.ReadAllBytes(fileInfo.FullName));
 
             window.ShowUtility();
             window.position = new Rect(

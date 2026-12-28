@@ -91,6 +91,32 @@ namespace Libooth.Editor
             }
         }
 
+        public async Task MarkLoginUsedAsync(string id)
+        {
+            await _semaphore.WaitAsync();
+
+            try
+            {
+                var logins = await ReadLoginsAsync();
+                var index = logins.FindIndex(login => login.Id == id);
+
+                if (index <= 0)
+                {
+                    return;
+                }
+
+                var selectedLogin = logins[index];
+                logins.RemoveAt(index);
+                logins.Insert(0, selectedLogin);
+
+                await WriteLoginsAsync(logins);
+            }
+            finally
+            {
+                _semaphore.Release();
+            }
+        }
+
         public async Task<bool> RemoveLoginAsync(string id)
         {
             await _semaphore.WaitAsync();

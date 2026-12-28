@@ -23,7 +23,7 @@ namespace Libooth.Editor.UI
     public sealed class MainWindow : EditorWindow
     {
         private static readonly SemaphoreSlim UserStatesSemaphore = new(1, 1);
-        
+
         private static List<UserState>? _userStates;
 
         [SerializeField] private VisualTreeAsset? uxml;
@@ -122,7 +122,7 @@ namespace Libooth.Editor.UI
             }
 
             var selectedUserId = selectedUserState.User.Id;
-            
+
             await UserStatesSemaphore.WaitAsync();
 
             try
@@ -184,7 +184,7 @@ namespace Libooth.Editor.UI
                 {
                     return;
                 }
-                
+
                 var logins = await LoginStore.Local.GetLoginsAsync();
 
                 cancellationToken.ThrowIfCancellationRequested();
@@ -679,10 +679,10 @@ namespace Libooth.Editor.UI
                             downloadableBox.Add(cachedIconImage);
                             downloadableBox.Add(clearButton);
                             downloadableBox.Add(openButton);
-                            
+
                             variationFoldout.Add(downloadableBox);
                         }
-                        
+
                         _bodyScrollView.Add(variationFoldout);
                     }
 
@@ -712,6 +712,8 @@ namespace Libooth.Editor.UI
 
         private void SelectUserState(UserState? userState)
         {
+            var isSelectionChanged = !ReferenceEquals(_selectedUserState, userState);
+
             if (_selectedUserState is { } previousUserState)
             {
                 previousUserState.ItemsChanged -= UpdateItemListView;
@@ -723,6 +725,11 @@ namespace Libooth.Editor.UI
             }
 
             _selectedUserState = userState;
+
+            if (isSelectionChanged && userState != null)
+            {
+                _ = LoginStore.Local.MarkLoginUsedAsync(userState.User.Id);
+            }
 
             if (userState != null)
             {
@@ -795,7 +802,7 @@ namespace Libooth.Editor.UI
 
             private Task? _loadingTask;
             private int _loadingVersion;
-            
+
             private CancellationTokenSource? _cancellationTokenSource;
 
             public UserState(User user, CookieContainer cookieContainer)

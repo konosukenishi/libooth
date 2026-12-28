@@ -479,7 +479,7 @@ namespace Libooth.Editor.UI
                 {
                     if (window != null)
                     {
-                        window.rootVisualElement.Q<Button>("cancel")?.Focus();
+                        window.rootVisualElement.Q<Button>("close")?.Focus();
                     }
                 });
 

@@ -504,6 +504,8 @@ namespace Libooth.Editor.UI
             EditorUtility.SetDirty(Material);
             AssetDatabase.SaveAssets();
             EditorGUIUtility.PingObject(texture);
+            
+            Close();
         }
     }
 }

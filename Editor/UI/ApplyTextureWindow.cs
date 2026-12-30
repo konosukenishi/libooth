@@ -27,7 +27,6 @@ namespace Libooth.Editor.UI
         private Button _applyButton = null!;
 
         private byte[] _downloadedBytes = Array.Empty<byte>();
-        private string _downloadedFileName = string.Empty;
 
         private Color32[]? _downloadedPreviewPixels;
         private int _downloadedPreviewWidth;
@@ -201,7 +200,6 @@ namespace Libooth.Editor.UI
             titleContent = new GUIContent(fileName);
             
             DownloadedFilePath = filePath;
-            _downloadedFileName = fileName;
             _downloadedBytes = bytes;
         }
 
@@ -290,9 +288,9 @@ namespace Libooth.Editor.UI
 
         private string? GetSuggestedOutputPath()
         {
-            var texturePath = GetExistingTexturePath();
+            var existingTexturePath = GetExistingTexturePath();
 
-            var directory = Path.GetDirectoryName(texturePath);
+            var directory = Path.GetDirectoryName(existingTexturePath);
             if (directory == null)
             {
                 return null;
@@ -308,8 +306,8 @@ namespace Libooth.Editor.UI
                 return null;
             }
 
-            var downloadedFileName = Path.GetFileNameWithoutExtension(_downloadedFileName);
-            var outputPath = Path.Combine(directory, $"{downloadedFileName}_Applied.png").Replace('\\', '/');
+            var existingFileName = Path.GetFileNameWithoutExtension(existingTexturePath);
+            var outputPath = Path.Combine(directory, $"{existingFileName}_Applied.png").Replace('\\', '/');
 
             return AssetDatabase.GenerateUniqueAssetPath(outputPath);
         }

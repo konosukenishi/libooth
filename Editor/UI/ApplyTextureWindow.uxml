@@ -25,7 +25,7 @@
     <ui:VisualElement class="field-row">
         <ui:Label class="field-label" text="Overlay onto existing texture" />
         <ui:VisualElement class="field-control overlay-control">
-            <ui:Toggle name="overlay" />
+            <ui:Toggle name="overlay" value="true" />
         </ui:VisualElement>
     </ui:VisualElement>
     <ui:VisualElement name="footer">

@@ -45,7 +45,7 @@ namespace Libooth.Editor.Booth
             var id = JsonSerializer.Deserialize<string>(
                 idNode.GetDecodedAttributeValue("content"));
 
-            if (id == null || string.IsNullOrWhiteSpace(id))
+            if (!User.IsValidId(id))
             {
                 throw new InvalidOperationException("The BOOTH user ID could not be found.");
             }
@@ -263,7 +263,7 @@ namespace Libooth.Editor.Booth
 
             var id = itemNode.GetDecodedAttributeValue("data-product-id");
 
-            if (!long.TryParse(id, out _))
+            if (!Item.IsValidId(id))
             {
                 throw new InvalidOperationException($"The BOOTH item ID is invalid. URL: {itemUrl}");
             }
@@ -361,7 +361,7 @@ namespace Libooth.Editor.Booth
 
                 var variationId = variationIdNode?.GetDecodedAttributeValue("value");
 
-                if (string.IsNullOrWhiteSpace(variationId))
+                if (!Variation.IsValidId(variationId))
                 {
                     var freeDownloadNode = freeDownloadNodes.FirstOrDefault()
                                            ?? throw new InvalidOperationException(
@@ -375,7 +375,7 @@ namespace Libooth.Editor.Booth
                         freeDownloadUrl.Query)["variation_id"];
                 }
 
-                if (variationId == null || string.IsNullOrWhiteSpace(variationId))
+                if (!Variation.IsValidId(variationId))
                 {
                     throw new InvalidOperationException($"The BOOTH variation ID could not be found. URL: {itemUrl}");
                 }
@@ -461,7 +461,7 @@ namespace Libooth.Editor.Booth
                 var variationId = HttpUtility.ParseQueryString(
                     new Uri(deeplink).Query)["variation_id"];
 
-                if (variationId == null || string.IsNullOrWhiteSpace(variationId))
+                if (!Variation.IsValidId(variationId))
                 {
                     throw new InvalidOperationException($"The BOOTH variation ID could not be found. URL: {orderUrl}");
                 }
@@ -518,7 +518,7 @@ namespace Libooth.Editor.Booth
                 var variationId = HttpUtility.ParseQueryString(
                     new Uri(deeplink).Query)["variation_id"];
 
-                if (variationId == null || string.IsNullOrWhiteSpace(variationId))
+                if (!Variation.IsValidId(variationId))
                 {
                     throw new InvalidOperationException($"The BOOTH variation ID could not be found. URL: {giftUrl}");
                 }

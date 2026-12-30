@@ -1,8 +1,8 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Libooth.Editor.Booth;
@@ -110,10 +110,42 @@ namespace Libooth.Editor
             Changed?.Invoke();
         }
 
+        public void ClearAllCaches()
+        {
+            if (!Directory.Exists(_directory.FullName))
+            {
+                return;
+            }
+
+            var errors = new List<Exception>();
+            foreach (var path in Directory.GetFiles(_directory.FullName, "*.download"))
+            {
+                if (!Downloadable.IsValidId(Path.GetFileNameWithoutExtension(path)))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    File.Delete(path);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    errors.Add(exception);
+                }
+            }
+
+            Changed?.Invoke();
+
+            if (errors.Count > 0)
+            {
+                throw new AggregateException(errors);
+            }
+        }
+
         private string GetPath(string downloadableId)
         {
-            if (string.IsNullOrEmpty(downloadableId) ||
-                downloadableId.Any(character => character is < '0' or > '9'))
+            if (!Downloadable.IsValidId(downloadableId))
             {
                 throw new ArgumentException(
                     "The downloadable ID must contain only ASCII digits.",

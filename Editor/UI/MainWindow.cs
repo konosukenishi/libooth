@@ -499,6 +499,31 @@ namespace Libooth.Editor.UI
             }
         }
 
+        private static void OnClearAllCachesClicked()
+        {
+            if (!EditorUtility.DisplayDialog(
+                    L10n.Tr("Clear all caches"),
+                    L10n.Tr("Delete cached downloads for all users? Imported assets will be kept."),
+                    L10n.Tr("Clear all caches"),
+                    L10n.Tr("Cancel")))
+            {
+                return;
+            }
+
+            try
+            {
+                DownloadCache.Local.ClearAllCaches();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                EditorUtility.DisplayDialog(
+                    L10n.Tr("Clear cache failed"),
+                    L10n.Tr("Could not delete all cached files. See the Console for details."),
+                    L10n.Tr("OK"));
+            }
+        }
+
         private void UpdateUserToolbarMenu()
         {
             var selectedUser = _selectedUserState?.User;
@@ -545,6 +570,10 @@ namespace Libooth.Editor.UI
                 _ => _selectedUserState == null
                     ? DropdownMenuAction.Status.Disabled
                     : DropdownMenuAction.Status.Normal);
+
+            dropdownMenu.AppendAction(
+                L10n.Tr("Clear all caches"),
+                _ => OnClearAllCachesClicked());
 
             dropdownMenu.AppendSeparator();
 

@@ -46,6 +46,15 @@ msgstr "ダウンロード済み"
 msgid "Clear cache"
 msgstr "キャッシュを削除"
 
+msgid "Clear all caches"
+msgstr "すべてのキャッシュを削除"
+
+msgid "Delete cached downloads for all users? Imported assets will be kept."
+msgstr "全ユーザーのダウンロードキャッシュを削除しますか？インポート済みのアセットは削除されません。"
+
+msgid "Could not delete all cached files. See the Console for details."
+msgstr "一部のキャッシュファイルを削除できませんでした。詳細はConsoleを確認してください。"
+
 msgid "Open"
 msgstr "開く"
 
